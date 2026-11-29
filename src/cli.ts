@@ -17,7 +17,7 @@ import { VERSION } from "./version";
 
 const GROUP_TITLES: Readonly<Record<CommandGroup, string>> = {
   memory: "memory — mined from your past Claude Code sessions",
-  output: "output — context economy for command output",
+  output: "context economy — command output and file reading",
   admin: "admin",
 };
 

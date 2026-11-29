@@ -18,10 +18,11 @@ memory — mined from your past Claude Code sessions:
   sessions  list past sessions, or replay one turn by turn
   stats     usage overview: tools, error rates, projects, busiest days, cost
 
-output — context economy for command output:
+context economy — command output and file reading:
   run       run a command; print a token-budgeted distillation; keep the full log
   log       inspect saved run logs: grep, line ranges, error blocks, re-distill
   distill   distill text from stdin or a file down to a token budget
+  outline   structure of a file (or a directory map) with exact line ranges, to Read only what you need
 ```
 
 ## What it looks like
@@ -96,6 +97,21 @@ commands that worked here:
 hot files: src/scenes/geometry.ts ×4 · src/scenes/liquidGlass.ts ×3 · src/styles.css ×3
 ```
 
+Reading only the part of a file you need (a 743-line test file: ~7,950 tokens to read, ~1,270 as an outline):
+
+```
+$ engram outline src/studio/state/store.test.ts --depth 1
+src/studio/state/store.test.ts · 743 lines · ts
+    1–19   imports (11)
+   21–38   const EXAMPLES
+   40–49   function setup(options)
+   51–86   describe "initial state"
+   88–203  describe "running"
+  205–359  describe "navigation"
+  361–535  describe "keeping the user's own program"
+  537–658  describe "review regressions"
+```
+
 And when a run fails with an error that was solved before, engram says so unprompted:
 
 ```
@@ -116,6 +132,9 @@ They come from data, not guesses. Profiling ~70k transcript records on this mach
   often the wrong 2 KB. `engram run` keeps every error with its context, collapses repetitive noise
   into templates (`⋯ 412× "Downloading <*>"`), fits a token budget, and saves the full log so any
   elided range can be fetched by line number.
+- **Half of all file reads are partial** (513 of 1,038 used offset/limit), on top of 2,166
+  `sed -n` / `grep -n` calls spent finding line ranges. `engram outline` hands over the structure
+  with exact ranges up front, so the next Read takes only what is needed.
 - **Most sessions start in the home directory**, so the transcript folder says nothing about the
   project. engram attributes each tool call to a project from the paths it touched (`cd` targets,
   file paths, git roots).

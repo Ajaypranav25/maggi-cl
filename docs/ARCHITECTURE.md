@@ -238,6 +238,34 @@ bun test  · C:/gitrepos/x`).
 
 `engram distill [file] [--budget N]`: distill a file or stdin.
 
+## Outline (`src/outline`)
+
+`engram outline <file|dir>` returns structure with exact 1-based inclusive line ranges, so an
+agent can Read `offset=start, limit=end-start+1` instead of paging with `sed -n`/`grep -n`.
+Zero dependencies, so no parser: a **masking lexer** (`mask.ts`) blanks string, comment,
+regex and template-literal contents (keeping `${…}` code, preserving every column and line
+break), and structure is read from the masked text:
+
+- `scan.ts`: brace depth per line; `blockEnd` finds where a declaration ends — the first `{`
+  outside parens/brackets opens the body (so `f(a: { x: T }): R {` is handled), else `;`, ASI
+  (line not ending/next line not starting with a continuation token), or the enclosing block
+  closing.
+- `js.ts` (TS/JS/TSX/JSX): imports run, functions and arrow consts with parameter names,
+  classes → members, interfaces/types/enums/namespaces, describe/test trees, grouped one-line
+  consts; ranges include the doc comment/decorators above. Lexer rules learned from real code:
+  a `/` after `<` or before `>` is JSX (`</p>`, `{x} />`), never a regex.
+- `python.ts` (indentation; lines starting inside a multi-line string never start statements),
+  `markdown.ts` (sections, fences skipped), `css.ts` (rules, nesting at-rules, SCSS),
+  `data.ts` (JSON/JSONC keys ending where their value ends; YAML keys), `html.ts` (ids,
+  landmarks, inline `<script>`/`<style>` outlined in place with document line numbers),
+  `clike.ts` (Rust/Go/Java/C#/… types and keyword functions).
+- `index.ts` budgets output (default 150 rows): deep levels are dropped first, then the tail is
+  truncated with an explicit `… +N more (lines A–B)`. Ranges are clamped to the file length.
+- `dir.ts`: one line per file (git-aware via `git ls-files`), top-level names, `*` = exported.
+
+Validated on 955 real files (15.7k nodes, 0 crashes, ranges within files and parents) and on all
+791 JS/TS/TSX files of three real repos masking to balanced braces.
+
 ## Integration-time decisions (main loop)
 
 - **Worktrees fold into their main repo.** A `.git` *file* reading

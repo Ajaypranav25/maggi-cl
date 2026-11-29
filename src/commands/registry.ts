@@ -5,6 +5,7 @@ import { command as fix } from "./fix";
 import { command as index } from "./index-cmd";
 import { command as lessons } from "./lessons";
 import { command as log } from "./log";
+import { command as outline } from "./outline";
 import { command as run } from "./run";
 import { command as search } from "./search";
 import { command as sessions } from "./sessions";
@@ -21,5 +22,6 @@ export const COMMANDS: readonly CommandModule[] = [
   run,
   log,
   distill,
+  outline,
   index,
 ];

@@ -1,6 +1,6 @@
 ---
 name: engram
-description: Episodic memory and output distillation built from this machine's own Claude Code sessions. Use when (re)entering a repo — `engram brief` shows the open thread, commands that worked, recurring failures, hot files; when a command fails with an error you may have hit before — `engram fix "<error line>"` shows what fixed it last time; before running commands with long output such as test suites, builds, installs or linters — `engram run -- <cmd>` prints a token-budgeted digest and keeps the full log; to recall past prompts, decisions, commands or edits — `engram search`, `engram sessions`; and `engram lessons` for recurring mistakes with their usual recovery.
+description: Episodic memory and output distillation built from this machine's own Claude Code sessions. Use when (re)entering a repo — `engram brief` shows the open thread, commands that worked, recurring failures, hot files; when a command fails with an error you may have hit before — `engram fix "<error line>"` shows what fixed it last time; before running commands with long output such as test suites, builds, installs or linters — `engram run -- <cmd>` prints a token-budgeted digest and keeps the full log; before reading a large or unfamiliar file — `engram outline <file|dir>` gives its structure with exact line ranges to Read only what you need; to recall past prompts, decisions, commands or edits — `engram search`, `engram sessions`; and `engram lessons` for recurring mistakes with their usual recovery.
 ---
 
 # engram — use your own history
@@ -17,6 +17,8 @@ and keeps `engram run` logs in `~/.engram/logs`. Nothing leaves the machine.
 | a command failed | `engram fix "<most specific error line>"` · `<cmd> 2>&1 \| engram fix` |
 | about to run tests / builds / installs / linters | `engram run -- <cmd>` (exit code passes through) |
 | the digest elided something you need | `engram log last --grep PAT` · `--lines A:B` · `--errors` · `--tail 50` |
+| about to read a big or unfamiliar file | `engram outline <file>` → Read with `offset=start`, `limit=end-start+1` |
+| getting a map of a directory | `engram outline <dir>` (one line per file: size + top-level names, `*` = exported) |
 | "what did we do about X?" | `engram search X [--here] [--kind commands,errors,edits,prompts,replies]` |
 | what happened in an earlier session | `engram sessions [--here]` → `engram sessions <id-prefix>` |
 | before a long task, or after a frustrating one | `engram lessons [--here] [--days 30]` |
@@ -35,6 +37,12 @@ and keeps `engram run` logs in `~/.engram/logs`. Nothing leaves the machine.
 - **run**: header `[engram #12] exit 1 ✗ · 3.2s · 1,204 lines → 38 shown`. Gap markers
   `⋯ [lines 40–211 · …]` name exactly what was elided; fetch with `engram log 12 --lines 40:211`.
   Small outputs pass through unchanged.
+
+- **outline**: `start–end  label` rows; ranges are 1-based, inclusive, and include the doc comment
+  above a declaration. Covers TS/JS/TSX (functions, classes → methods, types, describe/test),
+  Python, Markdown sections, CSS rules, JSON/YAML keys, HTML (ids, landmarks, inline
+  `<script>`/`<style>` outlined in place) and other brace languages. Long outlines drop deep levels
+  first, then say `… +N more (lines A–B)`.
 
 ## Notes
 
