@@ -5,7 +5,7 @@ import { makeTempDir, type TempDir } from "../helpers";
 
 let tmp: TempDir;
 beforeEach(() => {
-  tmp = makeTempDir("engram-logstore-");
+  tmp = makeTempDir("maggi-cl-logstore-");
 });
 afterEach(() => tmp.cleanup());
 

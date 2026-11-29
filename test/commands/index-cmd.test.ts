@@ -22,7 +22,7 @@ afterEach(() => {
 function io(): MemoryIO {
   return memoryIO({
     env: {
-      ENGRAM_HOME: join(tmp.path, "engram"),
+      MAGGI_CL_HOME: join(tmp.path, "maggi-cl"),
       CLAUDE_CONFIG_DIR: join(tmp.path, "claude"),
       USERPROFILE: "C:\\Users\\fixture",
       HOME: "/home/fixture",
@@ -34,8 +34,8 @@ async function runIndex(argv: string[], target: MemoryIO): Promise<number> {
   return command.main(parseArgs(argv, command.spec), target);
 }
 
-describe("engram index", () => {
-  test("indexes into ENGRAM_HOME and prints one summary line", async () => {
+describe("maggi-cl index", () => {
+  test("indexes into MAGGI_CL_HOME and prints one summary line", async () => {
     // Arrange
     const out = io();
     // Act
@@ -44,7 +44,7 @@ describe("engram index", () => {
     expect(code).toBe(0);
     expect(out.stdout).toHaveLength(1);
     expect(out.text()).toMatch(LINE);
-    expect(existsSync(join(tmp.path, "engram", "index.db"))).toBe(true);
+    expect(existsSync(join(tmp.path, "maggi-cl", "index.db"))).toBe(true);
   });
 
   test("a repeat run reports no updates but keeps the db totals", async () => {

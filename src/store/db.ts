@@ -5,7 +5,7 @@ import { ALL_TABLES, DDL, SCHEMA_VERSION } from "./schema";
 
 export { Database };
 
-/** Generous: a concurrent engram may hold the write lock while it indexes one large transcript. */
+/** Generous: a concurrent maggi-cl may hold the write lock while it indexes one large transcript. */
 const BUSY_TIMEOUT_MS = 20_000;
 /** Budget for retrying when SQLite answers BUSY without waiting (see withBusyRetry). */
 const BUSY_RETRY_MS = 10_000;
@@ -49,7 +49,7 @@ function rebuildTables(db: Database): void {
 }
 
 /**
- * Create or upgrade the schema exactly once when several engram processes open a
+ * Create or upgrade the schema exactly once when several maggi-cl processes open a
  * fresh index at the same moment: the check is repeated under the write lock, so
  * a process that lost the race never drops tables the winner is already filling.
  */
@@ -84,7 +84,7 @@ export function openDb(path: string): Database {
   return db;
 }
 
-/** Drop and recreate all tables (used by `engram index --rebuild`). */
+/** Drop and recreate all tables (used by `maggi-cl index --rebuild`). */
 export function resetDb(db: Database): void {
   db.transaction(() => rebuildTables(db)).immediate();
 }

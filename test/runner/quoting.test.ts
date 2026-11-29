@@ -15,7 +15,7 @@ let tmp: TempDir;
 let printer: string;
 
 beforeAll(() => {
-  tmp = makeTempDir("engram-quoting-");
+  tmp = makeTempDir("maggi-cl-quoting-");
   printer = join(tmp.path, "argv.js");
   writeFileSync(printer, "console.log(JSON.stringify(process.argv.slice(2)));\n");
 });
@@ -25,14 +25,14 @@ afterAll(() => {
 });
 
 async function roundTrip(shell: string, args: readonly string[]): Promise<{ code: number; argv: unknown }> {
-  const io = memoryIO({ cwd: tmp.path, env: { ...process.env, ENGRAM_HOME: join(tmp.path, "home"), ENGRAM_NO_DEJA: "1" } });
+  const io = memoryIO({ cwd: tmp.path, env: { ...process.env, MAGGI_CL_HOME: join(tmp.path, "home"), MAGGI_CL_NO_DEJA: "1" } });
   const code = await runCli(["run", "--full", "--shell", shell, "--", BUN, printer, ...args], io);
   const json = io.stdout.flatMap((chunk) => chunk.split("\n")).find((l) => l.startsWith('["') || l === "[]");
   return { code, argv: json === undefined ? io.text() : JSON.parse(json) };
 }
 
 async function exitCode(shell: string): Promise<number> {
-  const io = memoryIO({ cwd: tmp.path, env: { ...process.env, ENGRAM_HOME: join(tmp.path, "home"), ENGRAM_NO_DEJA: "1" } });
+  const io = memoryIO({ cwd: tmp.path, env: { ...process.env, MAGGI_CL_HOME: join(tmp.path, "home"), MAGGI_CL_NO_DEJA: "1" } });
   return runCli(["run", "--shell", shell, "--", BUN, "-e", "process.exit(3)"], io);
 }
 
@@ -48,7 +48,7 @@ describe.skipIf(!WINDOWS)("cmd.exe", () => {
     expect(await exitCode("cmd")).toBe(3);
   });
   test("a line break inside an argument is refused instead of silently truncating", async () => {
-    const io = memoryIO({ cwd: tmp.path, env: { ...process.env, ENGRAM_HOME: join(tmp.path, "home") } });
+    const io = memoryIO({ cwd: tmp.path, env: { ...process.env, MAGGI_CL_HOME: join(tmp.path, "home") } });
     expect(await runCli(["run", "--shell", "cmd", "--", "echo", "l1\necho injected"], io)).toBe(2);
     expect(io.stderr.join("\n")).toContain("cannot pass a line break");
   });
@@ -68,7 +68,7 @@ describe.skipIf(!WINDOWS)("Windows PowerShell", () => {
 describe("bash (reference)", () => {
   const hasBash = !WINDOWS || Bun.which("bash") !== null;
   test.skipIf(!hasBash)("every argv element arrives intact (and nothing executes)", async () => {
-    // Known MSYS quirk, outside engram: Git Bash halves a trailing backslash pair ("tail\\\\")
+    // Known MSYS quirk, outside maggi-cl: Git Bash halves a trailing backslash pair ("tail\\\\")
     // when it rebuilds a native program's command line. Use --shell cmd or none for such args.
     const args = HOSTILE.filter((a) => a !== "" && !(WINDOWS && a.endsWith("\\\\")));
     const r = await roundTrip(WINDOWS ? "bash" : "sh", [...args, "$(echo pwned)", "`id`", "a;b"]);

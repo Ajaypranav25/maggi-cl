@@ -1,7 +1,7 @@
 // LANE A owns this file.
 import { flagBool, flagNumber, flagString } from "../core/args";
 import { UsageError, type CommandModule } from "../core/io";
-import { engramHome } from "../core/paths";
+import { maggiClHome } from "../core/paths";
 import { distillLines } from "../distill/index";
 import { listRow, logHeader } from "../runner/format";
 import { openLogStore } from "../runner/logstore";
@@ -34,11 +34,11 @@ export const command: CommandModule = {
     details: "--grep combines with --lines/--head/--tail to search inside that range.",
   },
   main: async (args, io) => {
-    const store = openLogStore(engramHome(io.env));
+    const store = openLogStore(maggiClHome(io.env));
     if (flagBool(args, "list")) {
       const runs = store.list(Math.floor(checkedNumber(flagNumber(args, "limit"), "limit", 20, false)));
       if (runs.length === 0) {
-        io.out("(no runs logged yet — try: engram run -- <command>)");
+        io.out("(no runs logged yet — try: maggi-cl run -- <command>)");
         return 0;
       }
       const idWidth = String(runs[0]?.id ?? 0).length;
@@ -49,7 +49,7 @@ export const command: CommandModule = {
     const key = args.positionals[0] ?? "last";
     const run = store.get(key);
     if (run === null) {
-      io.err(key === "last" ? "engram log: no runs logged yet" : `engram log: no run #${key.replace(/^#/, "")} (see: engram log --list)`);
+      io.err(key === "last" ? "maggi-cl log: no runs logged yet" : `maggi-cl log: no run #${key.replace(/^#/, "")} (see: maggi-cl log --list)`);
       return 1;
     }
     const lines = store.readLines(run.id);

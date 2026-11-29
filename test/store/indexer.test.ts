@@ -8,7 +8,7 @@ import { makeTempDir, type TempDir } from "../helpers";
 const FIXTURE_CLAUDE = join(import.meta.dir, "../fixtures/transcripts");
 const HOME = "C:/Users/fixture";
 const A = "aaaaaaaa-0000-4000-8000-000000000001";
-const ALPHA = "C:/engram-fixture/alpha";
+const ALPHA = "C:/maggi-cl-fixture/alpha";
 
 let tmp: TempDir;
 let db: Database;
@@ -77,7 +77,7 @@ describe("updateIndex on the fixture transcripts", () => {
     expect(c("toolu_bash1").project).toBe(ALPHA);
     expect(c("toolu_bash3").project).toBe(HOME);
     expect(c("toolu_grep1")).toMatchObject({ target: "TODO", project: ALPHA });
-    expect(c("toolu_sub1")).toMatchObject({ project: "C:/engram-fixture/beta", agent_id: "agent-1" });
+    expect(c("toolu_sub1")).toMatchObject({ project: "C:/maggi-cl-fixture/beta", agent_id: "agent-1" });
     expect(JSON.parse(c("toolu_write1").input).content).toHaveLength(300);
     expect(c("toolu_mcp1").target).toHaveLength(300);
   });

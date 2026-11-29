@@ -13,7 +13,7 @@ const SAMPLE = 6;
 
 function render(r: LessonsResult, ctx: RecallContext, project: string | null): string {
   const scope = project === null ? "all projects" : projectName(project, ctx.home);
-  const head = `engram lessons · ${scope} · ${fmtCount(r.totalErrors)} failed tool calls in ${r.totalSessions} sessions · ${fmtDay(r.firstTs)} → ${fmtDay(r.lastTs)}`;
+  const head = `maggi-cl lessons · ${scope} · ${fmtCount(r.totalErrors)} failed tool calls in ${r.totalSessions} sessions · ${fmtDay(r.firstTs)} → ${fmtDay(r.lastTs)}`;
   if (r.lessons.length === 0) return `${head}\nno recurring failure patterns`;
   const lines = [head, `${r.clusters} recurring patterns; top ${r.lessons.length}:`, ""];
   r.lessons.forEach((l, i) => {
@@ -34,7 +34,7 @@ async function main(args: ParsedArgs, io: IO): Promise<number> {
     if (ref !== undefined) {
       const resolved = resolveProjectRef(ctx, io.cwd, ref === "" ? undefined : ref);
       if (!resolved.ok) {
-        io.err(`engram lessons: ${resolved.message}`);
+        io.err(`maggi-cl lessons: ${resolved.message}`);
         return 1;
       }
       project = resolved.project;

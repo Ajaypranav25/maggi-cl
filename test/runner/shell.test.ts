@@ -117,7 +117,7 @@ describe("buildInvocation", () => {
   test("powershell gets -NoProfile -NonInteractive -Command", () => {
     const inv = buildInvocation(["Get-ChildItem"], "powershell", host());
     expect(inv.argv.slice(0, 4)).toEqual(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command"]);
-    expect(inv.argv[4]).toStartWith("Get-ChildItem\n$__engramOk = $?;");
+    expect(inv.argv[4]).toStartWith("Get-ChildItem\n$__maggiClOk = $?;");
     expect(inv.display).toBe("Get-ChildItem");
   });
 

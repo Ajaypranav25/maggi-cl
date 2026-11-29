@@ -1,5 +1,5 @@
 /**
- * CONTRACT — `engram run` and its log store (src/runner/). See
+ * CONTRACT — `maggi-cl run` and its log store (src/runner/). See
  * docs/ARCHITECTURE.md, "Runner" and "Log store".
  */
 
@@ -31,6 +31,6 @@ export interface RunRecord {
   /** Size of the full normalized output (what a plain run would have put in context). */
   readonly bytes: number;
   readonly timedOut: boolean;
-  /** Size of what engram actually printed (header + digest); absent for runs logged before 0.3. */
+  /** Size of what maggi-cl actually printed (header + digest); absent for runs logged before 0.3. */
   readonly shownBytes?: number;
 }

@@ -1,7 +1,7 @@
 import { statSync } from "node:fs";
 import { flagBool, flagNumber, flagString } from "../core/args";
 import { UsageError, type CommandModule, type IO } from "../core/io";
-import { engramHome, normPath, ProjectResolver, userHome } from "../core/paths";
+import { maggiClHome, normPath, ProjectResolver, userHome } from "../core/paths";
 import { distillLines } from "../distill/index";
 import { dejaVuLine, errorTextFromLines } from "../recall/deja";
 import { SPAWN_FAILED_EXIT } from "../runner/exec";
@@ -21,17 +21,17 @@ function isDirectory(path: string): boolean {
 
 const STILL_RUNNING_MS = 15_000;
 
-/** When the "still running" line appears (ENGRAM_STILL_RUNNING_MS overrides, mainly for tests). */
+/** When the "still running" line appears (MAGGI_CL_STILL_RUNNING_MS overrides, mainly for tests). */
 function stillRunningMs(env: Readonly<Record<string, string | undefined>>): number {
-  const raw = Number(env.ENGRAM_STILL_RUNNING_MS);
-  return env.ENGRAM_STILL_RUNNING_MS !== undefined && Number.isFinite(raw) && raw >= 0 ? raw : STILL_RUNNING_MS;
+  const raw = Number(env.MAGGI_CL_STILL_RUNNING_MS);
+  return env.MAGGI_CL_STILL_RUNNING_MS !== undefined && Number.isFinite(raw) && raw >= 0 ? raw : STILL_RUNNING_MS;
 }
 
 /** After a real failure (not a timeout or a spawn error), point at a past fix if one is known. */
 function failureDejaVu(io: IO, cwd: string, record: RunRecord, lines: readonly string[]): string | null {
   if (record.exitCode === 0 || record.timedOut || record.exitCode === SPAWN_FAILED_EXIT) return null;
   const project = new ProjectResolver(userHome(io.env)).resolve(cwd);
-  return dejaVuLine(io, errorTextFromLines(lines), project, `engram fix --log ${record.id}`);
+  return dejaVuLine(io, errorTextFromLines(lines), project, `maggi-cl fix --log ${record.id}`);
 }
 
 /** setTimeout takes a signed 32-bit millisecond count; anything larger fires at once. */
@@ -70,13 +70,13 @@ export const command: CommandModule = {
       "Exits with the command's exit code (124 on timeout, 127 if it could not start).",
       "Git Bash (MSYS) halves a trailing backslash pair in arguments to native programs; use --shell cmd or none for those.",
       "On Windows, exit codes of 256 and above arrive modulo 256 (a Bun limitation).",
-      "Follow up with: engram log last --grep PAT | --lines A:B | --errors",
+      "Follow up with: maggi-cl log last --grep PAT | --lines A:B | --errors",
     ].join("\n"),
   },
   main: async (args, io) => {
     const raw = args.rest.length > 0 ? args.rest : args.positionals;
     const cmd = raw.length === 1 && (raw[0] as string).trim() === "" ? [] : raw;
-    if (cmd.length === 0) throw new UsageError("missing command (engram run -- <command...>)");
+    if (cmd.length === 0) throw new UsageError("missing command (maggi-cl run -- <command...>)");
     const shell = flagString(args, "shell") ?? "auto";
     if (!isShellName(shell)) throw new UsageError(`--shell must be one of auto|bash|sh|cmd|powershell|pwsh|none, got "${shell}"`);
     const cwdFlag = flagString(args, "cwd");
@@ -92,14 +92,14 @@ export const command: CommandModule = {
     };
     const notice = { timer: null as ReturnType<typeof setTimeout> | null };
     const deps: RunDeps = {
-      engramHome: engramHome(io.env),
+      maggiClHome: maggiClHome(io.env),
       env: io.env,
       now: () => io.now(),
       onStart: (id) => {
         // Only long runs say anything early: if the caller's own timeout kills us, the log id is already out.
         const after = stillRunningMs(io.env);
         notice.timer = setTimeout(() => {
-          io.out(`[engram #${id}] still running after ${Math.round(after / 1000)}s; if this call times out, all output so far is in: engram log ${id}`);
+          io.out(`[maggi-cl #${id}] still running after ${Math.round(after / 1000)}s; if this call times out, all output so far is in: maggi-cl log ${id}`);
         }, after);
       },
     };
@@ -109,7 +109,7 @@ export const command: CommandModule = {
     } finally {
       if (notice.timer !== null) clearTimeout(notice.timer);
     }
-    if (outcome.spawnError !== null) io.err(`engram run: could not start the command: ${outcome.spawnError}`);
+    if (outcome.spawnError !== null) io.err(`maggi-cl run: could not start the command: ${outcome.spawnError}`);
     const printed: string[] = [];
     if (opts.full) {
       printed.push(runHeader(outcome.record, null));
@@ -122,7 +122,7 @@ export const command: CommandModule = {
     const deja = failureDejaVu(io, cwd, outcome.record, outcome.lines);
     if (deja !== null) printed.push(deja);
     for (const part of printed) io.out(part);
-    openLogStore(deps.engramHome).annotate(outcome.record.id, { shownBytes: Buffer.byteLength(printed.join("\n")) });
+    openLogStore(deps.maggiClHome).annotate(outcome.record.id, { shownBytes: Buffer.byteLength(printed.join("\n")) });
     return outcome.record.exitCode;
   },
 };

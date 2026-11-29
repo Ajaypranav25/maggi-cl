@@ -1,5 +1,5 @@
 import type { IO } from "../core/io";
-import { claudeDir, engramHome, ProjectResolver, userHome } from "../core/paths";
+import { claudeDir, maggiClHome, ProjectResolver, userHome } from "../core/paths";
 import { openDb, type Database } from "../store/db";
 import { updateIndex, type IndexReport } from "../store/indexer";
 
@@ -23,7 +23,7 @@ export interface OpenOptions {
 }
 
 export function indexPath(io: IO): string {
-  return `${engramHome(io.env)}/index.db`;
+  return `${maggiClHome(io.env)}/index.db`;
 }
 
 export function openRecall(io: IO, opts: OpenOptions): RecallContext {
@@ -35,7 +35,7 @@ export function openRecall(io: IO, opts: OpenOptions): RecallContext {
       report = updateIndex(db, { claudeDir: claudeDir(io.env), home, tildeHome: io.env.HOME });
     } catch (error: unknown) {
       const reason = error instanceof Error ? error.message : String(error);
-      io.err(`engram: index refresh failed (${reason}); answering from the existing index`);
+      io.err(`maggi-cl: index refresh failed (${reason}); answering from the existing index`);
     }
   }
   const session = io.env.CLAUDE_CODE_SESSION_ID;

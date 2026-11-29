@@ -55,11 +55,15 @@ describe("commandKey", () => {
     expect(commandKey('bun test; echo "EXIT=$?"')).toBe("bun test");
     expect(commandKey("bun run build && bun test")).toBe("bun run build && bun test");
   });
-  test("strips env assignments and the engram wrapper", () => {
+  test("strips env assignments and the maggi-cl wrapper", () => {
     expect(commandKey("FOO=1 BAR='x y' npm run build")).toBe("npm run build");
     expect(commandKey('P="C:/x" && python $P/a.py')).toBe("python $P/a.py");
+    expect(commandKey("maggi-cl run --budget 3000 -- npm test")).toBe("npm test");
+    expect(commandKey('maggi-cl run "npm test && npm run lint"')).toBe("npm test && npm run lint");
+  });
+  test("still unwraps the former name, engram, found in older transcripts", () => {
     expect(commandKey("engram run --budget 3000 -- npm test")).toBe("npm test");
-    expect(commandKey('engram run "npm test && npm run lint"')).toBe("npm test && npm run lint");
+    expect(commandKey("C:/tools/engram.exe run -- bun test")).toBe("bun test");
   });
   test("unwraps timeout/time/nohup/nice/env wrappers", () => {
     expect(commandKey("timeout 500 npx playwright test --reporter=line")).toBe("npx playwright test --reporter=line");

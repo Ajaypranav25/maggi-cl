@@ -13,7 +13,7 @@ const RULES: readonly HintRule[] = [
   { re: /File has been modified since read/i, hint: "Re-Read before editing: a formatter, linter, or the user changed it." },
   { re: /String to replace not found|old_string.*not found/i, hint: "Re-read the exact region and copy old_string verbatim; watch trailing spaces, tabs, and CRLF." },
   { re: /Found \d+ matches of the string to replace|matches of the string to replace/i, hint: "Make old_string unique with more surrounding context, or set replace_all." },
-  { re: /charmap' codec can't (?:en|de)code|UnicodeEncodeError|UnicodeDecodeError/, hint: "Windows console encoding: set PYTHONIOENCODING=utf-8 or run python -X utf8 (engram run sets it)." },
+  { re: /charmap' codec can't (?:en|de)code|UnicodeEncodeError|UnicodeDecodeError/, hint: "Windows console encoding: set PYTHONIOENCODING=utf-8 or run python -X utf8 (maggi-cl run sets it)." },
   { re: /nested alternate groups are not allowed/i, hint: "ripgrep globs cannot nest {…}: pass several --glob flags instead." },
   { re: /Duration cannot exceed 10 seconds/i, hint: "Chrome waits are capped at 10s: chain several waits instead." },
   { re: /'javascript_exec' is the only supported action/i, hint: "javascript_tool needs action: 'javascript_exec'." },

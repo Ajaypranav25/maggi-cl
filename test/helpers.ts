@@ -45,7 +45,7 @@ export interface TempDir {
   cleanup(): void;
 }
 
-export function makeTempDir(prefix: string = "engram-test-"): TempDir {
+export function makeTempDir(prefix: string = "maggi-cl-test-"): TempDir {
   const path = mkdtempSync(join(tmpdir(), prefix));
   return {
     path,

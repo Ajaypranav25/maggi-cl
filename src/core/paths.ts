@@ -106,11 +106,11 @@ export function userHome(env: Env, windows: boolean = IS_WINDOWS): string {
   return normPath(raw !== undefined && raw !== "" ? raw : homedir(), { windows });
 }
 
-/** Where engram keeps its index and run logs. Override with ENGRAM_HOME. */
-export function engramHome(env: Env, windows: boolean = IS_WINDOWS): string {
-  const override = env.ENGRAM_HOME;
+/** Where maggi-cl keeps its index and run logs. Override with MAGGI_CL_HOME. */
+export function maggiClHome(env: Env, windows: boolean = IS_WINDOWS): string {
+  const override = env.MAGGI_CL_HOME;
   if (override !== undefined && override !== "") return normPath(override, { windows });
-  return `${userHome(env, windows)}/.engram`;
+  return `${userHome(env, windows)}/.maggi-cl`;
 }
 
 /** Claude Code's config dir (transcripts live in <dir>/projects). Override with CLAUDE_CONFIG_DIR. */

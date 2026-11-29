@@ -1,5 +1,5 @@
 /**
- * `engram run` orchestration: build the invocation, open a log, stream the
+ * `maggi-cl run` orchestration: build the invocation, open a log, stream the
  * child's output into it, and return the finished record plus the lines.
  */
 import { existsSync } from "node:fs";
@@ -11,7 +11,7 @@ import type { RunOptions, RunRecord } from "./types";
 type Env = Readonly<Record<string, string | undefined>>;
 
 export interface RunDeps {
-  readonly engramHome: string;
+  readonly maggiClHome: string;
   readonly env: Env;
   now(): Date;
   /** Override shell discovery (tests). */
@@ -46,7 +46,7 @@ export function msysPsFor(program: string | undefined, shell: string, host: Shel
 export async function executeRun(opts: RunOptions, deps: RunDeps): Promise<RunOutcome> {
   const host = deps.host ?? defaultHost(deps.env);
   const inv = buildInvocation(opts.command, opts.shell, host);
-  const store = openLogStore(deps.engramHome);
+  const store = openLogStore(deps.maggiClHome);
   const handle = store.create({
     command: inv.display,
     cwd: opts.cwd,
@@ -70,12 +70,12 @@ export async function executeRun(opts: RunOptions, deps: RunDeps): Promise<RunOu
     },
   });
   if (result.spawnError !== null) {
-    const message = `engram: could not start ${inv.argv[0] ?? "command"}: ${result.spawnError}`;
+    const message = `maggi-cl: could not start ${inv.argv[0] ?? "command"}: ${result.spawnError}`;
     lines.push(message);
     handle.append([message]);
   }
   if (result.timedOut) {
-    const message = `engram: killed after ${opts.timeoutSec}s timeout`;
+    const message = `maggi-cl: killed after ${opts.timeoutSec}s timeout`;
     lines.push(message);
     handle.append([message]);
   }

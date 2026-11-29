@@ -15,7 +15,7 @@ export interface LineRange {
 }
 
 export interface BlockOptions {
-  /** Also open blocks on warning lines (used by `engram log --errors`). */
+  /** Also open blocks on warning lines (used by `maggi-cl log --errors`). */
   readonly includeWarnings: boolean;
 }
 

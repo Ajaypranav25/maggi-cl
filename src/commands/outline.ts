@@ -27,7 +27,7 @@ function positive(value: number | undefined, flag: string, fallback: number): nu
 
 async function main(args: ParsedArgs, io: IO): Promise<number> {
   const targets = [...args.positionals, ...args.rest];
-  if (targets.length === 0) throw new UsageError("give a file or directory, e.g. engram outline src/app.ts");
+  if (targets.length === 0) throw new UsageError("give a file or directory, e.g. maggi-cl outline src/app.ts");
   const maxDepth = positive(flagNumber(args, "depth"), "depth", DEFAULT_DEPTH);
   const maxRows = positive(flagNumber(args, "max"), "max", DEFAULT_MAX);
   const maxFiles = positive(flagNumber(args, "max-files"), "max-files", DEFAULT_MAX_FILES);
@@ -38,7 +38,7 @@ async function main(args: ParsedArgs, io: IO): Promise<number> {
     const path = normPath(raw, { base: io.cwd });
     const kind = kindOf(path);
     if (kind === null) {
-      io.err(`engram outline: no such file or directory: ${raw}`);
+      io.err(`maggi-cl outline: no such file or directory: ${raw}`);
       failures++;
       continue;
     }

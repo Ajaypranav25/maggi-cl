@@ -7,7 +7,7 @@ import { makeTempDir, memoryIO, type MemoryIO, type TempDir } from "../helpers";
 
 let tmp: TempDir;
 beforeEach(() => {
-  tmp = makeTempDir("engram-log-");
+  tmp = makeTempDir("maggi-cl-log-");
 });
 afterEach(() => tmp.cleanup());
 
@@ -19,7 +19,7 @@ function seed(commandText: string, lines: readonly string[], exitCode: number): 
 }
 
 async function log(argv: readonly string[]): Promise<{ code: number; io: MemoryIO }> {
-  const target = memoryIO({ env: { ENGRAM_HOME: tmp.path } });
+  const target = memoryIO({ env: { MAGGI_CL_HOME: tmp.path } });
   const code = await command.main(parseArgs(argv, command.spec), target);
   return { code, io: target };
 }
@@ -32,7 +32,7 @@ const noisy = [
   "1 failed, 9 passed",
 ];
 
-describe("engram log", () => {
+describe("maggi-cl log", () => {
   test("--list shows recent runs newest first", async () => {
     // Arrange
     seed("bun test", ["a"], 1);
@@ -54,7 +54,7 @@ describe("engram log", () => {
   test("default view re-distills the last run under the budget", async () => {
     seed("make", noisy, 1);
     const { io } = await log(["last", "--budget", "400"]);
-    expect(io.stdout[0]).toMatch(/^\[engram #1\] make · exit 1 ✗ · 1\.5s · 2,503 lines/);
+    expect(io.stdout[0]).toMatch(/^\[maggi-cl #1\] make · exit 1 ✗ · 1\.5s · 2,503 lines/);
     expect(io.stdout[1]).toContain("TypeError: x is not a function");
     expect(io.stdout[1]).toContain("1 failed, 9 passed");
   });

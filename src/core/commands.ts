@@ -25,11 +25,12 @@ const ENV_ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|[^\s;&|]*)\s*(?:&
 const PS_ENV_ASSIGN = /^\$env:[A-Za-z_][A-Za-z0-9_]*\s*=\s*(?:"[^"]*"|'[^']*'|\S+)\s*;\s*/i;
 const SET_OPTS = /^set\s+[-+][A-Za-z]+(?:\s+\w+)?\s*(?:&&|;)\s*/;
 const EXPORT_ASSIGN = /^export\s+[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|[^\s;&|]*)\s*(?:&&|;)\s*/;
-const ENGRAM_RUN = /^(?:\S*[\\/])?engram(?:\.exe)?\s+run\b\s*/i;
+/** `maggi-cl run -- <cmd>`; "engram" is the tool's former name, still found in older transcripts. */
+const MAGGI_CL_RUN = /^(?:\S*[\\/])?(?:maggi-cl|engram)(?:\.exe)?\s+run\b\s*/i;
 /** Wrappers that only change how a command runs, not what it is. */
 const WRAPPER =
   /^(?:timeout(?:\s+-{1,2}[A-Za-z-]+(?:[=\s]\S+)?)*\s+\d+(?:\.\d+)?[smhd]?|time|nohup|nice(?:\s+-n\s+-?\d+)?|env(?:\s+-i)?(?:\s+[A-Za-z_][A-Za-z0-9_]*=\S*)+)\s+(?=\S)/;
-const ENGRAM_VALUE_FLAGS = new Set(["--budget", "-b", "--timeout", "-t", "--shell", "--cwd", "-C"]);
+const MAGGI_CL_VALUE_FLAGS = new Set(["--budget", "-b", "--timeout", "-t", "--shell", "--cwd", "-C"]);
 const REDIRECT_NOISE = /\s*(?:\d?>&\d|\d?>>?\s*(?:\/dev\/null|\$null|NUL)\b|\*>\s*\$null)/gi;
 const ECHO_LIKE = /^(?:echo|printf|Write-Host|Write-Output)\b/i;
 const MAX_KEY = 200;
@@ -141,14 +142,14 @@ function stripEnvAssignments(command: string): string {
   }
 }
 
-function stripEngramWrapper(command: string): string {
-  if (!ENGRAM_RUN.test(command)) return command;
-  let s = command.replace(ENGRAM_RUN, "");
+function stripMaggiClWrapper(command: string): string {
+  if (!MAGGI_CL_RUN.test(command)) return command;
+  let s = command.replace(MAGGI_CL_RUN, "");
   for (;;) {
     const m = /^(--?[A-Za-z][\w-]*)(=\S+)?(?:\s+|$)/.exec(s);
     if (!m) break;
     s = s.slice(m[0].length);
-    if (m[2] === undefined && ENGRAM_VALUE_FLAGS.has(m[1] ?? "")) s = s.replace(/^\S+\s*/, "");
+    if (m[2] === undefined && MAGGI_CL_VALUE_FLAGS.has(m[1] ?? "")) s = s.replace(/^\S+\s*/, "");
   }
   s = s.replace(/^--\s+/, "").trim();
   const quoted = /^"((?:[^"\\]|\\.)*)"$|^'([^']*)'$/.exec(s);
@@ -183,13 +184,13 @@ function trimTrailing(segments: readonly Segment[]): readonly Segment[] {
 
 /**
  * Normalized command for grouping "the same command" across runs: no cd prefix,
- * env assignments, engram wrapper, fd redirects, trailing filters, or echo tails.
+ * env assignments, maggi-cl wrapper, fd redirects, trailing filters, or echo tails.
  */
 export function commandKey(command: string): string {
   let s = command.replace(/\\\r?\n/g, " ");
   const firstNl = s.indexOf("\n");
   if (firstNl !== -1 && s.slice(0, firstNl).includes("<<")) s = s.slice(0, firstNl);
-  s = stripEngramWrapper(stripEnvAssignments(splitCdPrefix(s).rest));
+  s = stripMaggiClWrapper(stripEnvAssignments(splitCdPrefix(s).rest));
   while (WRAPPER.test(s)) s = s.replace(WRAPPER, "");
   s = s.replace(REDIRECT_NOISE, "");
   const kept = trimTrailing(splitTopLevel(s));

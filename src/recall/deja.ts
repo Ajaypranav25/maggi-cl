@@ -36,7 +36,7 @@ function isStrong(m: FixMatch | undefined): m is FixMatch {
 
 /** One-line pointer to a past fix, or null when there is nothing worth saying. */
 export function dejaVuLine(io: IO, errorText: string, cwdProject: string | null, followUp: string): string | null {
-  if (io.env.ENGRAM_NO_DEJA === "1" || errorText.trim() === "") return null;
+  if (io.env.MAGGI_CL_NO_DEJA === "1" || errorText.trim() === "") return null;
   if (!existsSync(indexPath(io))) return null;
   let ctx: ReturnType<typeof openRecall> | null = null;
   try {
@@ -45,7 +45,7 @@ export function dejaVuLine(io: IO, errorText: string, cwdProject: string | null,
     if (!isStrong(top)) return null;
     const fix = top.recovery.actions[0] ?? top.recovery.resolvedBy;
     const how = fix !== null && fix !== undefined ? `fixed via ${oneLine(describeCall(fix, top.failure.project, ctx.home, 90), 110)}` : "resolved by retrying";
-    return `[engram] seen before ${fmtDay(top.failure.ts)} in ${projectName(top.failure.project, ctx.home)}: ${how} → ${followUp}`;
+    return `[maggi-cl] seen before ${fmtDay(top.failure.ts)} in ${projectName(top.failure.project, ctx.home)}: ${how} → ${followUp}`;
   } catch {
     return null;
   } finally {

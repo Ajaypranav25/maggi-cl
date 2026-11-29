@@ -1,6 +1,6 @@
 #!/bin/sh
-# engram launcher for the Claude Code plugin: plugin bin/ directories are on the
-# Bash tool's PATH, so `engram ...` resolves here. It runs, in order:
+# maggi-cl launcher for the Claude Code plugin: plugin bin/ directories are on the
+# Bash tool's PATH, so `maggi-cl ...` resolves here. It runs, in order:
 #   1. a prebuilt binary for this version cached by an earlier download,
 #   2. Bun running the TypeScript source shipped with the plugin,
 #   3. a one-time download of this version's prebuilt binary (checksum-verified).
@@ -9,28 +9,28 @@ set -eu
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$root/package.json" | head -n 1)
 if [ -z "$version" ]; then
-  echo "engram: cannot read the plugin version from $root/package.json" >&2
+  echo "maggi-cl: cannot read the plugin version from $root/package.json" >&2
   exit 1
 fi
 case "$(uname -s)" in
-  # engram itself uses %USERPROFILE% on Windows; Git Bash's $HOME can differ from it.
+  # maggi-cl itself uses %USERPROFILE% on Windows; Git Bash's $HOME can differ from it.
   MINGW* | MSYS* | CYGWIN*) exe=.exe home=$(cygpath -u "${USERPROFILE:-${HOME:-}}" 2>/dev/null || echo "${HOME:-}") ;;
   *) exe='' home=${HOME:-} ;;
 esac
-cache="${ENGRAM_HOME:-$home/.engram}/bin"
-cached="$cache/engram-$version$exe"
+cache="${MAGGI_CL_HOME:-$home/.maggi-cl}/bin"
+cached="$cache/maggi-cl-$version$exe"
 
 if [ -x "$cached" ]; then exec "$cached" "$@"; fi
 if command -v bun >/dev/null 2>&1; then exec bun "$root/src/cli.ts" "$@"; fi
 
-if [ -z "${ENGRAM_HOME:-}" ] && [ -z "$home" ]; then
-  echo "engram: neither Bun nor HOME is available; install Bun (https://bun.sh) or set ENGRAM_HOME" >&2
+if [ -z "${MAGGI_CL_HOME:-}" ] && [ -z "$home" ]; then
+  echo "maggi-cl: neither Bun nor HOME is available; install Bun (https://bun.sh) or set MAGGI_CL_HOME" >&2
   exit 127
 fi
-echo "engram: Bun not found; fetching the prebuilt engram $version once (30-45 MB)..." >&2
+echo "maggi-cl: Bun not found; fetching the prebuilt maggi-cl $version once (30-45 MB)..." >&2
 if ! sh "$root/install.sh" --version "$version" --to "$cached" --no-skill --quiet >&2; then
-  echo "engram: download failed. Install Bun (https://bun.sh) or see" >&2
-  echo "        https://github.com/Ajaypranav25/engram#install" >&2
+  echo "maggi-cl: download failed. Install Bun (https://bun.sh) or see" >&2
+  echo "        https://github.com/Ajaypranav25/maggi-cl#install" >&2
   exit 127
 fi
 exec "$cached" "$@"

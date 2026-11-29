@@ -10,7 +10,7 @@ import { makeTempDir, memoryIO, type TempDir } from "../helpers";
 let tmp: TempDir;
 
 beforeAll(() => {
-  tmp = makeTempDir("engram-outline-");
+  tmp = makeTempDir("maggi-cl-outline-");
   mkdirSync(join(tmp.path, "src", "deep"), { recursive: true });
   mkdirSync(join(tmp.path, "node_modules", "dep"), { recursive: true });
   writeFileSync(join(tmp.path, "src", "a.ts"), "export function alpha() {\n  return 1;\n}\nfunction beta() {}\n");
@@ -90,7 +90,7 @@ describe("directory outlines", () => {
   });
 });
 
-describe("engram outline", () => {
+describe("maggi-cl outline", () => {
   const run = async (args: string[]): Promise<{ code: number; out: string; err: string }> => {
     const io = memoryIO({ cwd: tmp.path });
     const code = await runCli(["outline", ...args], io);

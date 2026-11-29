@@ -8,7 +8,7 @@ import { makeTempDir, memoryIO, type MemoryIO, type TempDir } from "../helpers";
 
 let tmp: TempDir;
 beforeEach(() => {
-  tmp = makeTempDir("engram-distill-");
+  tmp = makeTempDir("maggi-cl-distill-");
 });
 afterEach(() => tmp.cleanup());
 
@@ -20,7 +20,7 @@ async function distillCmd(argv: readonly string[], stdin?: string): Promise<{ co
 
 const big = [...Array.from({ length: 3000 }, (_, i) => `Compiling crate-${i} v0.${i}.0`), "error: linking failed", "Build failed"].join("\n");
 
-describe("engram distill", () => {
+describe("maggi-cl distill", () => {
   test("distills stdin and prints a stats line when it elided anything", async () => {
     // Act
     const { code, io } = await distillCmd(["--budget", "200"], big);

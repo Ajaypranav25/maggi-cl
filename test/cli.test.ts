@@ -14,12 +14,12 @@ describe("cli dispatcher", () => {
   test("version", async () => {
     const io = memoryIO();
     expect(await runCli(["--version"], io)).toBe(0);
-    expect(io.text()).toBe(`engram ${VERSION}`);
+    expect(io.text()).toBe(`maggi-cl ${VERSION}`);
   });
   test("help <command> and <command> --help render the command help", async () => {
     const a = memoryIO();
     expect(await runCli(["help", "log"], a)).toBe(0);
-    expect(a.text()).toContain("engram log —");
+    expect(a.text()).toContain("maggi-cl log —");
     const b = memoryIO();
     expect(await runCli(["log", "--help"], b)).toBe(0);
     expect(b.text()).toBe(a.text());
@@ -27,7 +27,7 @@ describe("cli dispatcher", () => {
   test("run only treats a leading --help as its own help", async () => {
     const io = memoryIO();
     expect(await runCli(["run", "--help"], io)).toBe(0);
-    expect(io.text()).toContain("engram run —");
+    expect(io.text()).toContain("maggi-cl run —");
   });
   test("unknown command exits 2 with the overview on stderr", async () => {
     const io = memoryIO();
@@ -37,6 +37,6 @@ describe("cli dispatcher", () => {
   test("usage errors exit 2 with a help hint", async () => {
     const io = memoryIO();
     expect(await runCli(["log", "--bogus"], io)).toBe(2);
-    expect(io.stderr.join("\n")).toContain("engram help log");
+    expect(io.stderr.join("\n")).toContain("maggi-cl help log");
   });
 });

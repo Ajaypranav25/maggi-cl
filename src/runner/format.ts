@@ -1,4 +1,4 @@
-/** Header and listing lines shared by `engram run` and `engram log`. */
+/** Header and listing lines shared by `maggi-cl run` and `maggi-cl log`. */
 import { fmtCount, fmtDuration, fmtTokens, oneLine, plural, tokensForChars } from "../core/text";
 import type { RunRecord } from "./types";
 
@@ -11,15 +11,15 @@ function exitPart(rec: RunRecord): string {
 }
 
 /**
- * `[engram #12] exit 1 ✗ · 3.2s · 1,204 lines → 38 shown (~11.8k → ~640 tokens) · engram log 12 --lines A:B | --grep PAT`
+ * `[maggi-cl #12] exit 1 ✗ · 3.2s · 1,204 lines → 38 shown (~11.8k → ~640 tokens) · maggi-cl log 12 --lines A:B | --grep PAT`
  * `shownLines` null (or equal to the total) means nothing was elided: no token line, no follow-up hint.
  * `shownChars` is the size of the printed digest, so the reader sees what the run cost and what it saved.
  */
 export function runHeader(rec: RunRecord, shownLines: number | null, shownChars?: number): string {
-  const base = `[engram #${rec.id}] ${exitPart(rec)} · ${fmtDuration(rec.durationMs)} · ${plural(rec.lines, "line")}`;
+  const base = `[maggi-cl #${rec.id}] ${exitPart(rec)} · ${fmtDuration(rec.durationMs)} · ${plural(rec.lines, "line")}`;
   if (shownLines === null || shownLines >= rec.lines) return base;
   const tokens = shownChars === undefined ? "" : ` (~${fmtTokens(tokensForChars(rec.bytes))} → ~${fmtTokens(tokensForChars(shownChars))} tokens)`;
-  return `${base} → ${fmtCount(shownLines)} shown${tokens} · engram log ${rec.id} --lines A:B | --grep PAT`;
+  return `${base} → ${fmtCount(shownLines)} shown${tokens} · maggi-cl log ${rec.id} --lines A:B | --grep PAT`;
 }
 
 /** `~11.8k→640 tok`, or blank padding for runs logged before sizes were recorded. */
@@ -45,7 +45,7 @@ export function listRow(rec: RunRecord, idWidth: number): string {
   return `${id}  ${exit} ${dur}  ${savings(rec)}  ${localStamp(rec.startedAt)}  ${oneLine(rec.command, LIST_COMMAND_WIDTH)}  · ${rec.cwd}`;
 }
 
-/** Totals over runs that recorded their printed size: what plain runs would have cost vs what engram showed. */
+/** Totals over runs that recorded their printed size: what plain runs would have cost vs what maggi-cl showed. */
 export interface RunSavings {
   readonly runs: number;
   readonly rawTokens: number;
@@ -61,9 +61,9 @@ export function runSavings(records: readonly RunRecord[]): RunSavings {
   };
 }
 
-/** `[engram #12] bun test · exit 1 ✗ · 3.2s · 1,204 lines · 2026-11-29 18:40` */
+/** `[maggi-cl #12] bun test · exit 1 ✗ · 3.2s · 1,204 lines · 2026-11-29 18:40` */
 export function logHeader(rec: RunRecord): string {
-  return `[engram #${rec.id}] ${oneLine(rec.command, LIST_COMMAND_WIDTH)} · ${exitPart(rec)} · ${fmtDuration(rec.durationMs)} · ${plural(rec.lines, "line")} · ${localStamp(rec.startedAt)}`;
+  return `[maggi-cl #${rec.id}] ${oneLine(rec.command, LIST_COMMAND_WIDTH)} · ${exitPart(rec)} · ${fmtDuration(rec.durationMs)} · ${plural(rec.lines, "line")} · ${localStamp(rec.startedAt)}`;
 }
 
 /** `  412│ text` with the number right-aligned to `width`. */

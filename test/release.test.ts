@@ -30,7 +30,7 @@ describe("release metadata", () => {
     expect(text("package.json")).toMatch(new RegExp(`^ *"version": *"${VERSION.replace(/\./g, "\\.")}"`, "m"));
   });
 
-  test("the skill is discoverable as skills/engram/SKILL.md with name and description", () => {
-    expect(text("skills/engram/SKILL.md")).toMatch(/^---\nname: engram\ndescription: \S/);
+  test("the skill is discoverable as skills/maggi-cl/SKILL.md with name and description", () => {
+    expect(text("skills/maggi-cl/SKILL.md")).toMatch(/^---\nname: maggi-cl\ndescription: \S/);
   });
 });

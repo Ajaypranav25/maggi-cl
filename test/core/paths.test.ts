@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import {
   baseName,
   claudeDir,
-  engramHome,
+  maggiClHome,
   isScratchPath,
   isUnder,
   normPath,
@@ -80,10 +80,10 @@ describe("homes", () => {
     expect(userHome({ USERPROFILE: "C:\\Users\\me", HOME: "D:\\weird" }, true)).toBe("C:/Users/me");
     expect(userHome({ HOME: "/home/me" }, false)).toBe("/home/me");
   });
-  test("engramHome and claudeDir honor overrides", () => {
+  test("maggiClHome and claudeDir honor overrides", () => {
     const env = { USERPROFILE: "C:\\Users\\me" };
-    expect(engramHome(env, true)).toBe("C:/Users/me/.engram");
-    expect(engramHome({ ...env, ENGRAM_HOME: "D:\\eng" }, true)).toBe("D:/eng");
+    expect(maggiClHome(env, true)).toBe("C:/Users/me/.maggi-cl");
+    expect(maggiClHome({ ...env, MAGGI_CL_HOME: "D:\\eng" }, true)).toBe("D:/eng");
     expect(claudeDir(env, true)).toBe("C:/Users/me/.claude");
     expect(claudeDir({ ...env, CLAUDE_CONFIG_DIR: "E:/cc" }, true)).toBe("E:/cc");
   });

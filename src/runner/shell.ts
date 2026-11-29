@@ -1,5 +1,5 @@
 /**
- * Chooses the shell for `engram run` and builds the argv to spawn.
+ * Chooses the shell for `maggi-cl run` and builds the argv to spawn.
  * One command element = a shell string (operators allowed); several = argv
  * quoted for the chosen shell and joined. `none` spawns argv directly.
  */
@@ -45,7 +45,7 @@ const BATCH_FILE = /\.(?:cmd|bat)$/i;
  * else the last native exit code (instead of PowerShell's flat 1), else 1.
  */
 const PS_EXIT_SUFFIX =
-  "\n$__engramOk = $?; if ($__engramOk) { exit 0 }; if ($null -ne $LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; exit 1";
+  "\n$__maggiClOk = $?; if ($__maggiClOk) { exit 0 }; if ($null -ne $LASTEXITCODE -and $LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; exit 1";
 
 export function isShellName(name: string): name is ShellName {
   return (SHELL_NAMES as readonly string[]).includes(name);

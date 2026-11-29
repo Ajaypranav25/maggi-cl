@@ -1,5 +1,5 @@
 /**
- * Views over a stored run log for `engram log`: line ranges, grep, and
+ * Views over a stored run log for `maggi-cl log`: line ranges, grep, and
  * error/warning blocks, all rendered as `  412│ text` numbered lines.
  */
 import { UsageError } from "../core/io";

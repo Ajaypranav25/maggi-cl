@@ -1,14 +1,14 @@
-# engram — architecture
+# maggi-cl — architecture
 
-engram is an exocortex for a coding agent (Claude Code). Two halves:
+maggi-cl is an exocortex for a coding agent (Claude Code). Two halves:
 
 - **Memory** — mine `~/.claude/projects/**/*.jsonl` (the agent's own session
   transcripts) into a local SQLite index, then answer: *what happened in this
   repo before* (`brief`), *what fixed this error last time* (`fix`), *which
   mistakes do I keep making* (`lessons`), plus `search`, `sessions`, `stats`.
-- **Output** — `engram run -- <cmd>` runs a command, prints a token-budgeted
+- **Output** — `maggi-cl run -- <cmd>` runs a command, prints a token-budgeted
   distillation (errors with context, summaries, head/tail, templated noise),
-  and keeps the full normalized log for `engram log <id> --grep/--lines`.
+  and keeps the full normalized log for `maggi-cl log <id> --grep/--lines`.
 
 Principles: zero runtime dependencies (Bun + `bun:sqlite`), local-only (no
 network, ever), never crash on weird input (transcripts are an internal,
@@ -203,10 +203,10 @@ a no-change update in < 300 ms. Wrap each file's writes in one transaction.
 
 ## Runner and log store (LANE A)
 
-`engram run [--budget N] [--full] [--shell S] [--timeout SEC] [--cwd DIR] [--] <cmd...>`
+`maggi-cl run [--budget N] [--full] [--shell S] [--timeout SEC] [--cwd DIR] [--] <cmd...>`
 
 - One positional → a shell string (operators allowed); several → argv to quote
-  for the chosen shell and join. Leading engram flags stop at the first
+  for the chosen shell and join. Leading maggi-cl flags stop at the first
   positional (`stopAtFirstPositional`).
 - Shell `auto`: inside Git Bash (`MSYSTEM` set) → `bash -c` using
   `Bun.which("bash")` but never `System32`/`WindowsApps` (WSL) bash; other
@@ -220,27 +220,27 @@ a no-change update in < 300 ms. Wrap each file's writes in one transaction.
 - `--timeout`: kill the process tree (`taskkill /T /F /PID` on Windows,
   process-group SIGKILL elsewhere), exit 124. Spawn failure → message, 127.
 - Print a header then the body:
-  `[engram #12] exit 1 ✗ · 3.2s · 1,204 lines → 38 shown · engram log 12 --lines A:B | --grep PAT`
+  `[maggi-cl #12] exit 1 ✗ · 3.2s · 1,204 lines → 38 shown · maggi-cl log 12 --lines A:B | --grep PAT`
   (the follow-up hint only when lines were elided; `exit 0 ✓` on success). Exit
   with the child's code.
 
-Log store: `<engramHome>/logs/<id>.log` (normalized lines) + `<id>.json`
+Log store: `<maggiClHome>/logs/<id>.log` (normalized lines) + `<id>.json`
 (`RunRecord`). Ids are increasing integers; claim one by creating the json with
 the `wx` flag and retrying on EEXIST. Retention after each run: keep at most
 300 runs and 300 MB (delete oldest first).
 
-`engram log [id|last] [--list] [--grep RE] [--lines A:B] [--head N] [--tail N]
+`maggi-cl log [id|last] [--list] [--grep RE] [--lines A:B] [--head N] [--tail N]
 [--errors] [--budget N]`: default prints the header plus a re-distillation at
 `--budget`; `--grep` (case-insensitive; invalid regex → literal) and `--lines`
 print `  412│ text` numbered lines; `--errors` prints error/warning blocks
 only; `--list` prints recent runs (`#12  exit 1  3.2s  2026-11-29 18:40
 bun test  · C:/gitrepos/x`).
 
-`engram distill [file] [--budget N]`: distill a file or stdin.
+`maggi-cl distill [file] [--budget N]`: distill a file or stdin.
 
 ## Outline (`src/outline`)
 
-`engram outline <file|dir>` returns structure with exact 1-based inclusive line ranges, so an
+`maggi-cl outline <file|dir>` returns structure with exact 1-based inclusive line ranges, so an
 agent can Read `offset=start, limit=end-start+1` instead of paging with `sed -n`/`grep -n`.
 Zero dependencies, so no parser: a **masking lexer** (`mask.ts`) blanks string, comment,
 regex and template-literal contents (keeping `${…}` code, preserving every column and line
@@ -282,18 +282,18 @@ Validated on 955 real files (15.7k nodes, 0 crashes, ranges within files and par
   never made for generic plumbing (`cat`, `sed`, `mkdir`, …) or inline-script
   families. The recovery pattern prefers the most explanatory action: a Read
   of the failed file, then an edit, then a command.
-- **Déjà vu** (`src/recall/deja.ts`): on a failing `engram run` (not a timeout
+- **Déjà vu** (`src/recall/deja.ts`): on a failing `maggi-cl run` (not a timeout
   or spawn failure), look up the error in the *existing* index without
   refreshing (past fixes are already there; never build an index inside
   `run`), and print one line only for a resolved match with signature
-  similarity ≥ 0.45. `ENGRAM_NO_DEJA=1` disables it.
+  similarity ≥ 0.45. `MAGGI_CL_NO_DEJA=1` disables it.
 - **Token accounting (0.3).** `RunRecord.shownBytes` (optional, so older logs stay valid) is
-  written by `LogStore.annotate()` after distillation: the size of everything `engram run`
+  written by `LogStore.annotate()` after distillation: the size of everything `maggi-cl run`
   printed. Run headers show `(~raw → ~shown tokens)`, `log --list` a per-run column, and
-  `engram stats` the cumulative savings over the retained runs. Outline headers state the
+  `maggi-cl stats` the cumulative savings over the retained runs. Outline headers state the
   full-read cost. One ratio everywhere: `core/text.tokensForChars` (chars ÷ 3.5).
 - **Long runs announce their log id.** `RunDeps.onStart` hands the id over before the command
-  starts; after 15 s (`ENGRAM_STILL_RUNNING_MS`) one line says where the output is, so a caller
+  starts; after 15 s (`MAGGI_CL_STILL_RUNNING_MS`) one line says where the output is, so a caller
   that times out can recover it. Quick runs print nothing extra.
 - **Replays and maps are budgeted.** `sessions <id>` shows the first 2 and the last turns
   (default 12, `--turns`) with a marker for the middle; `outline <dir>` lists 100 files by
@@ -304,7 +304,7 @@ Validated on 955 real files (15.7k nodes, 0 crashes, ranges within files and par
   the cleanup. Rows are only replaced when a file is truncated or rewritten.
 - **Schema setup is race-free (0.4).** `openDb` checks the schema version without a lock, and
   only when it differs repeats the check inside `BEGIN IMMEDIATE` before dropping and recreating
-  tables. Several engram processes opening a fresh index at once (an agent firing `brief` and
+  tables. Several maggi-cl processes opening a fresh index at once (an agent firing `brief` and
   `search` in parallel) therefore create it exactly once; before 0.4 a late process could drop
   tables another was already filling. Found by the first Windows CI run.
 - **Drive-letter paths are Windows paths on every host.** `normPath` upper-cases a drive letter
@@ -325,26 +325,26 @@ One version string lives in `package.json`, `src/version.ts` and `.claude-plugin
 - **Release** (`.github/workflows/release.yml`, on a `vX.Y.Z` tag that must equal
   `package.json`): `bun build --compile` per target on a native runner (Linux x64/arm64, macOS
   arm64/x64 with an ad-hoc `codesign`, Windows x64), smoke-tested where the runner can execute
-  it, packaged as `.gz` (POSIX) or `.zip` (Windows, holding `engram.exe`), then published with
+  it, packaged as `.gz` (POSIX) or `.zip` (Windows, holding `maggi-cl.exe`), then published with
   `SHA256SUMS`, `LICENSE`, `THIRD_PARTY_NOTICES.md` and Bun's `LICENSE.md` as `BUN-LICENSE.md`.
 - **Installers**: `install.sh` (macOS, Linux, Git Bash; `--version`, `--dir`, `--to`,
-  `--no-skill`, `--quiet`) and `install.ps1` (Windows PowerShell; options via `ENGRAM_*`
+  `--no-skill`, `--quiet`) and `install.ps1` (Windows PowerShell; options via `MAGGI_CL_*`
   environment variables because `irm | iex` cannot pass parameters). Both verify the asset
   against `SHA256SUMS` before installing, install the skill from the matching tag, and use
-  `%USERPROFILE%` as home on Windows, like engram itself (Git Bash's `$HOME` can differ).
+  `%USERPROFILE%` as home on Windows, like maggi-cl itself (Git Bash's `$HOME` can differ).
 - **Claude Code plugin**: the repository root is both the marketplace
   (`.claude-plugin/marketplace.json`, name `ajaypranav25`, plugin source `./`) and the plugin
   (`.claude-plugin/plugin.json`; skills auto-discovered under `skills/`). Plugin `bin/` is on the
-  Bash tool's PATH, so `bin/engram` is the entry point: a cached prebuilt binary for this version
-  (`$ENGRAM_HOME/bin/engram-<version>`), else `bun src/cli.ts` (no install step: zero runtime
+  Bash tool's PATH, so `bin/maggi-cl` is the entry point: a cached prebuilt binary for this version
+  (`$MAGGI_CL_HOME/bin/maggi-cl-<version>`), else `bun src/cli.ts` (no install step: zero runtime
   dependencies), else a one-time `install.sh --to <cache>` download.
-- **skills.sh**: `npx skills add Ajaypranav25/engram` copies `skills/engram/SKILL.md`; its
-  "First use" section tells the agent to check `engram --version` and, with the user's consent,
+- **skills.sh**: `npx skills add Ajaypranav25/maggi-cl` copies `skills/maggi-cl/SKILL.md`; its
+  "First use" section tells the agent to check `maggi-cl --version` and, with the user's consent,
   run an installer.
 - **Installer invariants (0.4.2)**, kept by both scripts: verify the asset against `SHA256SUMS`;
   run the new binary (`--version`) before touching an existing install; never leave the target
-  missing (POSIX: stage `.engram-new-<pid>` beside it and `rename` over it, which is atomic and
-  safe while an old engram runs; Windows: move a running `engram.exe` aside to `.old`, since it
+  missing (POSIX: stage `.maggi-cl-new-<pid>` beside it and `rename` over it, which is atomic and
+  safe while an old maggi-cl runs; Windows: move a running `maggi-cl.exe` aside to `.old`, since it
   cannot be overwritten). `install.sh` keeps its body in `main()`, called on the last line, so a
   truncated `curl | sh` runs nothing; `install.ps1` keeps its body in one `& { }` block, so
   `irm | iex` leaves no preferences, variables or functions in the caller's session. Workflow

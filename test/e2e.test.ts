@@ -10,7 +10,7 @@ const CLI = join(import.meta.dir, "..", "src", "cli.ts");
 let home: TempDir;
 
 beforeAll(() => {
-  home = makeTempDir("engram-e2e-");
+  home = makeTempDir("maggi-cl-e2e-");
 });
 
 afterAll(() => {
@@ -23,37 +23,37 @@ interface Proc {
   readonly err: string;
 }
 
-function engram(args: readonly string[], stdin?: string): Proc {
+function maggiCl(args: readonly string[], stdin?: string): Proc {
   const proc = Bun.spawnSync(["bun", CLI, ...args], {
     stdin: stdin === undefined ? "ignore" : new TextEncoder().encode(stdin),
-    env: { ...process.env, ENGRAM_HOME: home.path, CLAUDE_CONFIG_DIR: join(home.path, "no-claude"), ENGRAM_NO_DEJA: "1" },
+    env: { ...process.env, MAGGI_CL_HOME: home.path, CLAUDE_CONFIG_DIR: join(home.path, "no-claude"), MAGGI_CL_NO_DEJA: "1" },
   });
   return { code: proc.exitCode ?? -1, out: proc.stdout.toString(), err: proc.stderr.toString() };
 }
 
-describe("engram as a real process", () => {
+describe("maggi-cl as a real process", () => {
   test("prints the version and the overview", () => {
-    expect(engram(["--version"]).out.trim()).toMatch(/^engram \d+\.\d+\.\d+$/);
-    const overview = engram([]);
+    expect(maggiCl(["--version"]).out.trim()).toMatch(/^maggi-cl \d+\.\d+\.\d+$/);
+    const overview = maggiCl([]);
     expect(overview.code).toBe(0);
     expect(overview.out).toContain("memory — mined from your past Claude Code sessions");
   });
   test("reads stdin through the real adapter", () => {
-    const r = engram(["distill"], "ok\nerror: nope\n");
+    const r = maggiCl(["distill"], "ok\nerror: nope\n");
     expect(r.code).toBe(0);
     expect(r.out).toBe("ok\nerror: nope\n");
   });
   test("propagates the wrapped command's exit code and usage errors", () => {
-    const failing = engram(["run", "--", "bun", "-e", "console.error('boom'); process.exit(3)"]);
+    const failing = maggiCl(["run", "--", "bun", "-e", "console.error('boom'); process.exit(3)"]);
     expect(failing.code).toBe(3);
     expect(failing.out).toContain("exit 3 ✗");
     expect(failing.out).toContain("boom");
-    const usage = engram(["log", "--bogus"]);
+    const usage = maggiCl(["log", "--bogus"]);
     expect(usage.code).toBe(2);
     expect(usage.err).toContain("unknown flag --bogus");
   });
   test("memory commands work on an empty machine", () => {
-    const r = engram(["stats"]);
+    const r = maggiCl(["stats"]);
     expect(r.code).toBe(0);
     expect(r.out).toContain("0 tool calls");
   });

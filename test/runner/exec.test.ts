@@ -85,7 +85,7 @@ describe("execStreaming", () => {
 
   test("reports a spawn failure as 127", async () => {
     const r = await execStreaming({
-      argv: ["engram-definitely-missing-binary"],
+      argv: ["maggi-cl-definitely-missing-binary"],
       cwd: process.cwd(),
       env: { ...(process.env as Record<string, string>) },
       timeoutSec: 0,

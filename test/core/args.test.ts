@@ -12,7 +12,7 @@ const spec: CommandSpec = {
     full: { type: "boolean", describe: "show all" },
     kind: { type: "string", alias: "k", describe: "filter by kind" },
   },
-  details: "examples:\n  engram demo x",
+  details: "examples:\n  maggi-cl demo x",
 };
 
 describe("parseArgs", () => {
@@ -65,8 +65,8 @@ describe("parseArgs", () => {
 describe("renderHelp", () => {
   test("lists usage, flags with aliases and defaults, and details", () => {
     const help = renderHelp(spec);
-    expect(help).toContain("engram demo — demo command");
-    expect(help).toContain("engram demo [flags] <thing>");
+    expect(help).toContain("maggi-cl demo — demo command");
+    expect(help).toContain("maggi-cl demo [flags] <thing>");
     expect(help).toContain("--budget, -b <n>");
     expect(help).toContain("(default 2000)");
     expect(help).toContain("--full ");

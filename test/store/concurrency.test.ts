@@ -1,5 +1,5 @@
 /**
- * Regression for concurrent indexing: several engram processes started at once
+ * Regression for concurrent indexing: several maggi-cl processes started at once
  * (an agent often fires brief + search in parallel) must neither fail with
  * "UNIQUE constraint failed: files.path" nor answer from a half-built index.
  */
@@ -46,7 +46,7 @@ function transcript(k: number): string {
 }
 
 beforeAll(() => {
-  tmp = makeTempDir("engram-concurrency-");
+  tmp = makeTempDir("maggi-cl-concurrency-");
   const dir = join(tmp.path, "claude", "projects", "C--work-demo");
   mkdirSync(dir, { recursive: true });
   for (let k = 1; k <= SESSIONS; k++) writeFileSync(join(dir, `${sessionId(k)}.jsonl`), transcript(k));
@@ -59,7 +59,7 @@ afterAll(() => {
 describe("concurrent indexing", () => {
   test("parallel index and search processes all succeed and leave a complete index", async () => {
     // Arrange
-    const env = { ...process.env, ENGRAM_HOME: join(tmp.path, "home"), CLAUDE_CONFIG_DIR: join(tmp.path, "claude"), ENGRAM_NO_DEJA: "1" };
+    const env = { ...process.env, MAGGI_CL_HOME: join(tmp.path, "home"), CLAUDE_CONFIG_DIR: join(tmp.path, "claude"), MAGGI_CL_NO_DEJA: "1" };
     const spawn = (args: string[]): ReturnType<typeof Bun.spawn> => Bun.spawn(["bun", CLI, ...args], { env, stdout: "pipe", stderr: "pipe" });
     // Act
     const procs = [spawn(["index"]), spawn(["index"]), spawn(["search", "zeta5", "-n", "3"]), spawn(["stats"])];

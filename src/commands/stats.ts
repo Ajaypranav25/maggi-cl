@@ -1,6 +1,6 @@
 import { flagBool, flagNumber } from "../core/args";
 import type { CommandModule, IO, ParsedArgs } from "../core/io";
-import { engramHome } from "../core/paths";
+import { maggiClHome } from "../core/paths";
 import { fmtCount, fmtDay, fmtTokens } from "../core/text";
 import { runSavings } from "../runner/format";
 import { MAX_RUNS, openLogStore } from "../runner/logstore";
@@ -19,7 +19,7 @@ async function main(args: ParsedArgs, io: IO): Promise<number> {
   const ctx = openFor(args, io);
   try {
     const s = computeStats(ctx.db, since(args, ctx), flagNumber(args, "limit") ?? DEFAULT_LIMIT);
-    const saved = runSavings(openLogStore(engramHome(io.env)).list(MAX_RUNS));
+    const saved = runSavings(openLogStore(maggiClHome(io.env)).list(MAX_RUNS));
     if (flagBool(args, "json")) {
       printJson(io, { ...s, runSavings: saved });
       return 0;
@@ -27,11 +27,11 @@ async function main(args: ParsedArgs, io: IO): Promise<number> {
     const keptOut = saved.rawTokens === 0 ? 0 : Math.round((100 * (saved.rawTokens - saved.shownTokens)) / saved.rawTokens);
     const runLine =
       saved.runs === 0
-        ? "engram run: no measured runs yet"
-        : `engram run: ${fmtCount(saved.runs)} measured runs · ~${fmtTokens(saved.rawTokens)} tokens of output → ~${fmtTokens(saved.shownTokens)} shown (${keptOut}% kept out of context)`;
+        ? "maggi-cl run: no measured runs yet"
+        : `maggi-cl run: ${fmtCount(saved.runs)} measured runs · ~${fmtTokens(saved.rawTokens)} tokens of output → ~${fmtTokens(saved.shownTokens)} shown (${keptOut}% kept out of context)`;
     const cost = s.costUsd !== null && s.costSessions > 0 ? ` · $${s.costUsd.toFixed(2)} over ${s.costSessions} sessions` : "";
     const lines = [
-      `engram stats · ${fmtCount(s.sessions)} sessions · ${fmtCount(s.agents)} subagent streams · ${fmtDay(s.firstTs)} → ${fmtDay(s.lastTs)}`,
+      `maggi-cl stats · ${fmtCount(s.sessions)} sessions · ${fmtCount(s.agents)} subagent streams · ${fmtDay(s.firstTs)} → ${fmtDay(s.lastTs)}`,
       `${fmtCount(s.calls)} tool calls · ${fmtCount(s.errors)} errors (${pct(s.errors, s.calls)}) · ${fmtCount(s.denied)} denied · ${fmtCount(s.prompts)} prompts${cost} · +${fmtCount(s.linesAdded)} −${fmtCount(s.linesRemoved)} lines`,
       "",
       "tools (calls · error rate):",

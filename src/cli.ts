@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 /**
- * engram — an exocortex for coding agents.
+ * maggi-cl — an exocortex for coding agents.
  *
  * Memory: mines Claude Code transcripts into a local SQLite index so an agent
  * can ask "what happened in this repo before?", "what fixed this error last
@@ -27,14 +27,14 @@ function findCommand(name: string): CommandModule | undefined {
 
 export function overview(): string {
   const width = Math.max(...COMMANDS.map((c) => c.spec.name.length));
-  const lines = [`engram ${VERSION} — an exocortex for coding agents (local-only)`];
+  const lines = [`maggi-cl ${VERSION} — an exocortex for coding agents (local-only)`];
   for (const group of Object.keys(GROUP_TITLES) as CommandGroup[]) {
     lines.push("", `${GROUP_TITLES[group]}:`);
     for (const c of COMMANDS.filter((cmd) => cmd.spec.group === group)) {
       lines.push(`  ${c.spec.name.padEnd(width)}  ${c.spec.summary}`);
     }
   }
-  lines.push("", "engram help <command>  for flags and examples");
+  lines.push("", "maggi-cl help <command>  for flags and examples");
   return lines.join("\n");
 }
 
@@ -52,12 +52,12 @@ export async function runCli(argv: readonly string[], io: IO): Promise<number> {
     return 0;
   }
   if (name === "--version" || name === "-v" || name === "version") {
-    io.out(`engram ${VERSION}`);
+    io.out(`maggi-cl ${VERSION}`);
     return 0;
   }
   const command = findCommand(name);
   if (command === undefined) {
-    io.err(`engram: unknown command "${name}"\n\n${overview()}`);
+    io.err(`maggi-cl: unknown command "${name}"\n\n${overview()}`);
     return 2;
   }
   if (wantsHelp(command, rest)) {
@@ -68,10 +68,10 @@ export async function runCli(argv: readonly string[], io: IO): Promise<number> {
     return await command.main(parseArgs(rest, command.spec), io);
   } catch (error: unknown) {
     if (error instanceof UsageError) {
-      io.err(`engram ${command.spec.name}: ${error.message}\n(see: engram help ${command.spec.name})`);
+      io.err(`maggi-cl ${command.spec.name}: ${error.message}\n(see: maggi-cl help ${command.spec.name})`);
       return 2;
     }
-    io.err(`engram ${command.spec.name}: ${error instanceof Error ? error.message : String(error)}`);
+    io.err(`maggi-cl ${command.spec.name}: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
   }
 }

@@ -1,5 +1,5 @@
 /**
- * Run log store: `<engramHome>/logs/<id>.log` (normalized lines) next to
+ * Run log store: `<maggiClHome>/logs/<id>.log` (normalized lines) next to
  * `<id>.json` (RunRecord). Ids are increasing integers claimed by creating the
  * json with the `wx` flag. Retention keeps at most 300 runs and 300 MB.
  */
@@ -116,8 +116,8 @@ class FileLogHandle implements LogHandle {
   }
 }
 
-export function openLogStore(engramHomeDir: string): LogStore {
-  const dir = `${engramHomeDir.replace(/[\\/]+$/, "")}/logs`;
+export function openLogStore(maggiClHomeDir: string): LogStore {
+  const dir = `${maggiClHomeDir.replace(/[\\/]+$/, "")}/logs`;
   const jsonPath = (id: number): string => `${dir}/${id}.json`;
   const logPath = (id: number): string => `${dir}/${id}.log`;
 

@@ -1,6 +1,6 @@
 import { flagBool, flagNumber, flagString } from "../core/args";
 import { UsageError, type CommandModule, type FlagSpec, type IO, type ParsedArgs } from "../core/io";
-import { engramHome } from "../core/paths";
+import { maggiClHome } from "../core/paths";
 import { fmtDay, oneLine, shortId } from "../core/text";
 import type { RecallContext } from "../recall/context";
 import { errorTextFromLines } from "../recall/deja";
@@ -45,7 +45,7 @@ function renderMatch(m: FixMatch, i: number, ctx: RecallContext): string[] {
 }
 
 function render(result: FixResult, ctx: RecallContext): string {
-  const head = `engram fix · ${oneLine(result.query.headline, 140)}`;
+  const head = `maggi-cl fix · ${oneLine(result.query.headline, 140)}`;
   if (result.matches.length === 0) {
     const searched = result.terms.length > 0 ? ` (searched: ${result.terms.join(", ")})` : "";
     return `${head}\nno similar past failures${searched}`;
@@ -60,9 +60,9 @@ function render(result: FixResult, ctx: RecallContext): string {
 async function errorText(args: ParsedArgs, io: IO): Promise<string> {
   const logKey = flagString(args, "log");
   if (logKey !== undefined) {
-    const store = openLogStore(engramHome(io.env));
+    const store = openLogStore(maggiClHome(io.env));
     const run = store.get(logKey);
-    if (run === null) throw new UsageError(`no run log "${logKey}" (see: engram log --list)`);
+    if (run === null) throw new UsageError(`no run log "${logKey}" (see: maggi-cl log --list)`);
     return errorTextFromLines(store.readLines(run.id)).trim();
   }
   const inline = [...args.positionals, ...args.rest].join(" ").trim();
@@ -73,7 +73,7 @@ async function errorText(args: ParsedArgs, io: IO): Promise<string> {
 async function main(args: ParsedArgs, io: IO): Promise<number> {
   const text = await errorText(args, io);
   if (text === "") {
-    io.err('engram fix: give the error text: engram fix "<error line>", or pipe output into it');
+    io.err('maggi-cl fix: give the error text: maggi-cl fix "<error line>", or pipe output into it');
     return 2;
   }
   const ctx = openFor(args, io);
@@ -101,11 +101,11 @@ export const command: CommandModule = {
     name: "fix",
     group: "memory",
     summary: "find past occurrences of an error and what fixed them",
-    usage: ['fix "<error text>"', "fix --log last", "<command> 2>&1 | engram fix"],
+    usage: ['fix "<error text>"', "fix --log last", "<command> 2>&1 | maggi-cl fix"],
     flags: {
       json: JSON_FLAG,
       stale: STALE_FLAG,
-      log: { type: "string", describe: "take the error from an engram run log (id or last)" },
+      log: { type: "string", describe: "take the error from an maggi-cl run log (id or last)" },
       limit: { type: "number", alias: "n", default: DEFAULT_LIMIT, describe: "matches to show" },
       "include-current": { type: "boolean", describe: "also match failures from the live session" },
     },

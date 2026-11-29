@@ -19,7 +19,7 @@ export interface CommandSpec {
   readonly name: string;
   readonly group: CommandGroup;
   readonly summary: string;
-  /** Usage lines without the leading "engram ". */
+  /** Usage lines without the leading "maggi-cl ". */
   readonly usage: readonly string[];
   readonly flags: Readonly<Record<string, FlagSpec>>;
   /** Stop flag parsing at the first positional; it and everything after land in `rest`. */
@@ -63,7 +63,7 @@ export function isBrokenPipe(error: unknown): boolean {
 }
 
 /**
- * Wrap a stream write so a reader that went away (`engram ... | head`) ends
+ * Wrap a stream write so a reader that went away (`maggi-cl ... | head`) ends
  * output quietly: the first EPIPE calls `onBrokenPipe` and later writes are
  * dropped. Any other error still throws.
  */

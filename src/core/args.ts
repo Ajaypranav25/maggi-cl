@@ -32,7 +32,7 @@ function resolveFlag(token: string, spec: CommandSpec, byAlias: ReadonlyMap<stri
   if (isLong && raw.startsWith("no-") && spec.flags[raw.slice(3)]?.type === "boolean") {
     return { name: raw.slice(3), negated: true, inline };
   }
-  throw new UsageError(`unknown flag ${token} for "engram ${spec.name}"`);
+  throw new UsageError(`unknown flag ${token} for "maggi-cl ${spec.name}"`);
 }
 
 /** Parse argv (after the command name) against a command's flag spec. Throws UsageError. */
@@ -95,8 +95,8 @@ export function flagBool(args: ParsedArgs, name: string): boolean {
 }
 
 export function renderHelp(spec: CommandSpec): string {
-  const lines = [`engram ${spec.name} — ${spec.summary}`, "", "usage:"];
-  for (const u of spec.usage) lines.push(`  engram ${u}`);
+  const lines = [`maggi-cl ${spec.name} — ${spec.summary}`, "", "usage:"];
+  for (const u of spec.usage) lines.push(`  maggi-cl ${u}`);
   const entries = Object.entries(spec.flags);
   if (entries.length > 0) {
     lines.push("", "flags:");

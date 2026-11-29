@@ -12,7 +12,7 @@ export const command: CommandModule = {
     name: "distill",
     group: "output",
     summary: "distill text from stdin or a file down to a token budget",
-    usage: ["distill [file] [--budget N]", "<command> 2>&1 | engram distill"],
+    usage: ["distill [file] [--budget N]", "<command> 2>&1 | maggi-cl distill"],
     flags: {
       budget: { type: "number", alias: "b", default: 2000, describe: "token budget" },
     },
@@ -27,11 +27,11 @@ export const command: CommandModule = {
       try {
         raw = readFileSync(path, "utf8");
       } catch (error: unknown) {
-        io.err(`engram distill: cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
+        io.err(`maggi-cl distill: cannot read ${path}: ${error instanceof Error ? error.message : String(error)}`);
         return 1;
       }
     } else {
-      if (io.stdinIsTTY) throw new UsageError("no input: pass a file or pipe text into engram distill");
+      if (io.stdinIsTTY) throw new UsageError("no input: pass a file or pipe text into maggi-cl distill");
       raw = await io.readStdin();
     }
     const result = distill(raw, { budgetTokens: budget });

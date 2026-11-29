@@ -6,7 +6,7 @@ import { APP, HOME, SC, scenario, TS2307 } from "../recall/fixture";
 let tmp: TempDir;
 
 beforeAll(() => {
-  tmp = makeTempDir("engram-memory-");
+  tmp = makeTempDir("maggi-cl-memory-");
   const f = scenario(`${tmp.path}/index.db`);
   // A second, smaller project that is also called "app": name lookups must say so.
   f.call({ id: "other-app", session: "33333333-cccc-4ccc-8ccc-000000000003", file: 3, seq: 90, ts: "2026-11-25T09:09:00.000Z", tool: "Bash", target: "make", project: "C:/elsewhere/app" });
@@ -21,7 +21,7 @@ function io(opts: { cwd?: string; stdin?: string } = {}): MemoryIO {
   return memoryIO({
     cwd: opts.cwd ?? APP,
     ...(opts.stdin !== undefined ? { stdin: opts.stdin } : {}),
-    env: { ENGRAM_HOME: tmp.path, USERPROFILE: HOME, HOME, CLAUDE_CONFIG_DIR: `${tmp.path}/no-claude`, CLAUDE_CODE_SESSION_ID: SC },
+    env: { MAGGI_CL_HOME: tmp.path, USERPROFILE: HOME, HOME, CLAUDE_CONFIG_DIR: `${tmp.path}/no-claude`, CLAUDE_CODE_SESSION_ID: SC },
   });
 }
 
@@ -31,11 +31,11 @@ async function run(argv: string[], opts: { cwd?: string; stdin?: string } = {}):
   return { code, out: m.text(), err: m.stderr.join("\n") };
 }
 
-describe("engram brief", () => {
+describe("maggi-cl brief", () => {
   test("renders the project dossier for a path", async () => {
     const r = await run(["brief", "--stale", APP]);
     expect(r.code).toBe(0);
-    expect(r.out).toContain(`engram brief · app · ${APP}`);
+    expect(r.out).toContain(`maggi-cl brief · app · ${APP}`);
     expect(r.out).toContain("last ask:   add tests for the lexer");
     expect(r.out).toContain("commands that worked here:");
     expect(r.out).toMatch(/bun test\s+✓2 ✗1/);
@@ -59,7 +59,7 @@ describe("engram brief", () => {
   });
 });
 
-describe("engram fix", () => {
+describe("maggi-cl fix", () => {
   test("shows the past fix for an error passed inline", async () => {
     const r = await run(["fix", "--stale", "error TS2307: Cannot find module './lexer.js'"]);
     expect(r.code).toBe(0);
@@ -79,7 +79,7 @@ describe("engram fix", () => {
   });
 });
 
-describe("engram lessons", () => {
+describe("maggi-cl lessons", () => {
   test("lists recurring mistakes with recovery and hint", async () => {
     const r = await run(["lessons", "--stale"]);
     expect(r.out).toContain("3× Edit/Write · File has not been read yet.");
@@ -88,15 +88,15 @@ describe("engram lessons", () => {
   });
   test("scopes to a project and to the cwd", async () => {
     const site = await run(["lessons", "--stale", "--project", "site", "--min", "1"]);
-    expect(site.out).toContain("engram lessons · site ·");
+    expect(site.out).toContain("maggi-cl lessons · site ·");
     const here = await run(["lessons", "--stale", "--here", "--min", "1"]);
-    expect(here.out).toContain("engram lessons · app ·");
+    expect(here.out).toContain("maggi-cl lessons · app ·");
     const bad = await run(["lessons", "--stale", "--project", "nope"]);
     expect(bad.code).toBe(1);
   });
 });
 
-describe("engram search / sessions / stats", () => {
+describe("maggi-cl search / sessions / stats", () => {
   test("search finds edits and validates input", async () => {
     const r = await run(["search", "--stale", "moduleResolution"]);
     expect(r.out).toContain("· 2 hits");

@@ -9,12 +9,12 @@ import { makeTempDir, memoryIO, type MemoryIO, type TempDir } from "../helpers";
 
 let tmp: TempDir;
 beforeEach(() => {
-  tmp = makeTempDir("engram-run-");
+  tmp = makeTempDir("maggi-cl-run-");
 });
 afterEach(() => tmp.cleanup());
 
 function io(): MemoryIO {
-  return memoryIO({ env: { ...process.env, ENGRAM_HOME: tmp.path }, cwd: process.cwd() });
+  return memoryIO({ env: { ...process.env, MAGGI_CL_HOME: tmp.path }, cwd: process.cwd() });
 }
 
 async function run(argv: readonly string[], target: MemoryIO = io()): Promise<{ code: number; io: MemoryIO }> {
@@ -24,13 +24,13 @@ async function run(argv: readonly string[], target: MemoryIO = io()): Promise<{ 
 
 const BUN = process.execPath;
 
-describe("engram run", () => {
+describe("maggi-cl run", () => {
   test("runs argv directly, prints a header plus output, and exits with the child's code", async () => {
     // Act
     const { code, io: out } = await run(["--shell", "none", "--", BUN, "-e", "console.log('hello'); process.exit(3)"]);
     // Assert
     expect(code).toBe(3);
-    expect(out.stdout[0]).toMatch(/^\[engram #1\] exit 3 ✗ · \S+ · 1 line$/);
+    expect(out.stdout[0]).toMatch(/^\[maggi-cl #1\] exit 3 ✗ · \S+ · 1 line$/);
     expect(out.stdout[1]).toBe("hello");
     const stored = openLogStore(tmp.path).get("last");
     expect(stored).toMatchObject({ id: 1, exitCode: 3, lines: 1, shell: "none" });
@@ -47,7 +47,7 @@ describe("engram run", () => {
     const script = "for (let i = 0; i < 3000; i++) console.log('Downloading pkg-' + i + ' (' + i + ' kB)'); console.error('Error: disk full'); process.exit(1)";
     const { code, io: out } = await run(["--budget", "300", "--shell", "none", "--", BUN, "-e", script]);
     expect(code).toBe(1);
-    expect(out.stdout[0]).toMatch(/3,001 lines → \d+ shown \(~[\d.]+k? → ~[\d.]+k? tokens\) · engram log 1 --lines A:B \| --grep PAT$/);
+    expect(out.stdout[0]).toMatch(/3,001 lines → \d+ shown \(~[\d.]+k? → ~[\d.]+k? tokens\) · maggi-cl log 1 --lines A:B \| --grep PAT$/);
     expect(out.stdout[1]).toContain("Error: disk full");
     expect(out.stdout[1]).toContain('× "Downloading pkg-<*> (<*> kB)"');
   });
@@ -66,7 +66,7 @@ describe("engram run", () => {
   });
 
   test("a missing program exits 127 with a message", async () => {
-    const { code, io: out } = await run(["--shell", "none", "engram-no-such-program-xyz"]);
+    const { code, io: out } = await run(["--shell", "none", "maggi-cl-no-such-program-xyz"]);
     expect(code).toBe(127);
     expect(out.stderr[0]).toContain("could not start");
   });
@@ -87,7 +87,7 @@ describe("engram run", () => {
   });
 });
 
-describe("engram run: review regressions", () => {
+describe("maggi-cl run: review regressions", () => {
   const HAS_BASH = process.platform !== "win32" || Bun.which("bash") !== null || Bun.file("C:/Program Files/Git/bin/bash.exe").size > 0;
 
   test.skipIf(!HAS_BASH)("an error overwritten by \r is kept in the output and in the log, and log --grep finds it", async () => {

@@ -234,7 +234,7 @@ function streamKey(sessionId: string, agentId: string | null): string {
   return `${sessionId}\u0000${agentId ?? ""}`;
 }
 
-/** Idempotent under concurrency: another engram process may have inserted the row first. */
+/** Idempotent under concurrency: another maggi-cl process may have inserted the row first. */
 function fileIdFor(db: Database, path: string, row: FileRow | undefined): number {
   if (row !== undefined) return row.id;
   db.query("INSERT OR IGNORE INTO files (path) VALUES (?)").run(path);
@@ -262,7 +262,7 @@ export function updateIndex(db: Database, opts: IndexOptions): IndexReport {
   for (const f of files) {
     if (!isChanged(f, rows.get(f.path))) continue;
     // IMMEDIATE takes the write lock before reading, and the row is re-read under it:
-    // a concurrent engram process may have indexed this file since `rows` was loaded.
+    // a concurrent maggi-cl process may have indexed this file since `rows` was loaded.
     db.transaction(() => {
       const row = freshRow(db, f.path);
       if (!isChanged(f, row)) return;

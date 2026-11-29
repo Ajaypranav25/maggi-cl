@@ -12,8 +12,8 @@ const DEFAULT_LIMIT = 8;
 
 function renderBrief(b: Brief, ctx: RecallContext): string {
   const name = projectName(b.project, ctx.home);
-  const lines = [`engram brief · ${name} · ${b.project}`];
-  if (b.totals.calls === 0) return `${lines[0]}\nno recorded activity here yet (try: engram brief <name>, engram sessions)`;
+  const lines = [`maggi-cl brief · ${name} · ${b.project}`];
+  if (b.totals.calls === 0) return `${lines[0]}\nno recorded activity here yet (try: maggi-cl brief <name>, maggi-cl sessions)`;
   lines.push(
     `${fmtCount(b.totals.sessions)} sessions · ${fmtCount(b.totals.calls)} tool calls · ${fmtCount(b.totals.errors)} errors · ${fmtDay(b.totals.firstTs)} → ${fmtDay(b.totals.lastTs)} (${fmtAge(b.totals.lastTs, ctx.now)})`,
   );
@@ -62,7 +62,7 @@ function renderOverview(ctx: RecallContext, sinceTs: string | null): string {
     .filter((p) => !isHome(ctx, p.project) && p.calls >= MIN_OVERVIEW_CALLS)
     .slice(0, OVERVIEW_ROWS);
   const sessions = listSessions(ctx.db, { project: null, since: sinceTs, limit: 8 });
-  const lines = ["engram brief · ~ (home is not one project — here is the landscape)", "", "recently active projects:"];
+  const lines = ["maggi-cl brief · ~ (home is not one project — here is the landscape)", "", "recently active projects:"];
   for (const p of projects) {
     lines.push(`  ${fmtDay(p.lastTs)}  ${projectName(p.project, ctx.home).padEnd(22)}  ${fmtCount(p.calls).padStart(6)} calls · ${p.sessions} sessions  ${p.project}`);
   }
@@ -71,7 +71,7 @@ function renderOverview(ctx: RecallContext, sinceTs: string | null): string {
     const now = s.id === ctx.currentSession ? "  ← now" : "";
     lines.push(`  ${fmtDay(s.last_ts)}  ${shortId(s.id)}  ${oneLine(s.title ?? s.first_prompt ?? "untitled", 56).padEnd(56)}  ${projectName(s.project, ctx.home)}${now}`);
   }
-  lines.push("", "next: engram brief <project-name-or-path>");
+  lines.push("", "next: maggi-cl brief <project-name-or-path>");
   return lines.join("\n");
 }
 
@@ -81,7 +81,7 @@ async function main(args: ParsedArgs, io: IO): Promise<number> {
     const explicit = args.positionals[0] ?? flagString(args, "project");
     const ref = resolveProjectRef(ctx, io.cwd, explicit);
     if (!ref.ok) {
-      io.err(`engram brief: ${ref.message}`);
+      io.err(`maggi-cl brief: ${ref.message}`);
       return 1;
     }
     const sinceTs = since(args, ctx);

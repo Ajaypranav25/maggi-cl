@@ -19,7 +19,7 @@ function hhmm(iso: string | null): string {
 }
 
 function renderList(rows: readonly SessionRow[], ctx: RecallContext): string {
-  const lines = [`engram sessions · ${rows.length} most recent`];
+  const lines = [`maggi-cl sessions · ${rows.length} most recent`];
   for (const s of rows) {
     const err = s.n_errors > 0 ? ` · ${s.n_errors} err` : "";
     const agents = s.n_agents > 0 ? ` · ${s.n_agents} agents` : "";
@@ -63,7 +63,7 @@ function renderReplay(r: Replay, ctx: RecallContext, maxTurns: number): string {
     const last = w.hidden[w.hidden.length - 1] as Turn;
     const calls = w.hidden.reduce((sum, t) => sum + t.calls.length, 0);
     lines.push(
-      `   ⋯ ${w.hidden.length} more turns ${hhmm(first.prompt.ts)}–${hhmm(last.prompt.ts)} (${fmtCount(calls)} calls) · engram sessions ${shortId(s.id)} --turns ${r.turns.length}`,
+      `   ⋯ ${w.hidden.length} more turns ${hhmm(first.prompt.ts)}–${hhmm(last.prompt.ts)} (${fmtCount(calls)} calls) · maggi-cl sessions ${shortId(s.id)} --turns ${r.turns.length}`,
     );
   }
   const offset = w.head.length + w.hidden.length;
@@ -79,7 +79,7 @@ async function main(args: ParsedArgs, io: IO): Promise<number> {
     if (id !== undefined) {
       const found = findSessionByPrefix(ctx.db, id);
       if (found.length !== 1 || found[0] === undefined) {
-        io.err(found.length === 0 ? `engram sessions: no session matches "${id}"` : `engram sessions: "${id}" is ambiguous: ${found.map((f) => shortId(f.id)).join(", ")}`);
+        io.err(found.length === 0 ? `maggi-cl sessions: no session matches "${id}"` : `maggi-cl sessions: "${id}" is ambiguous: ${found.map((f) => shortId(f.id)).join(", ")}`);
         return 1;
       }
       const replay = replaySession(ctx.db, found[0]);
@@ -92,7 +92,7 @@ async function main(args: ParsedArgs, io: IO): Promise<number> {
     if (ref !== undefined) {
       const resolved = resolveProjectRef(ctx, io.cwd, ref === "" ? undefined : ref);
       if (!resolved.ok) {
-        io.err(`engram sessions: ${resolved.message}`);
+        io.err(`maggi-cl sessions: ${resolved.message}`);
         return 1;
       }
       project = resolved.project;

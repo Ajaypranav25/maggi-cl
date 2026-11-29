@@ -1,7 +1,7 @@
-// LANE B: `engram index` — bring the transcript index up to date.
+// LANE B: `maggi-cl index` — bring the transcript index up to date.
 import { flagBool } from "../core/args";
 import type { CommandModule, IO, ParsedArgs } from "../core/io";
-import { claudeDir, engramHome, userHome } from "../core/paths";
+import { claudeDir, maggiClHome, userHome } from "../core/paths";
 import { fmtCount, fmtDuration } from "../core/text";
 import { openDb, type Database } from "../store/db";
 import { updateIndex, type IndexReport } from "../store/indexer";
@@ -30,7 +30,7 @@ export function formatReport(r: IndexReport, totals: DbTotals): string {
 }
 
 async function main(args: ParsedArgs, io: IO): Promise<number> {
-  const db = openDb(`${engramHome(io.env)}/index.db`);
+  const db = openDb(`${maggiClHome(io.env)}/index.db`);
   try {
     const report = updateIndex(db, {
       claudeDir: claudeDir(io.env),

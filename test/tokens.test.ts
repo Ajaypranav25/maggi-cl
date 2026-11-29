@@ -1,5 +1,5 @@
 /**
- * Token accounting: what engram reports about its own cost and savings must be
+ * Token accounting: what maggi-cl reports about its own cost and savings must be
  * consistent, persisted, and visible (run header, log list, stats, outline).
  */
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
@@ -18,7 +18,7 @@ const BUN = process.execPath;
 let tmp: TempDir;
 
 beforeAll(() => {
-  tmp = makeTempDir("engram-tokens-");
+  tmp = makeTempDir("maggi-cl-tokens-");
 });
 
 afterAll(() => {
@@ -26,7 +26,7 @@ afterAll(() => {
 });
 
 function env(home: string, extra: Record<string, string> = {}): Record<string, string> {
-  return { ...process.env, ENGRAM_HOME: home, CLAUDE_CONFIG_DIR: join(home, "no-claude"), ENGRAM_NO_DEJA: "1", ...extra } as Record<string, string>;
+  return { ...process.env, MAGGI_CL_HOME: home, CLAUDE_CONFIG_DIR: join(home, "no-claude"), MAGGI_CL_NO_DEJA: "1", ...extra } as Record<string, string>;
 }
 
 describe("token formatting", () => {
@@ -48,7 +48,7 @@ describe("token formatting", () => {
   });
 });
 
-describe("engram run records and reports its savings", () => {
+describe("maggi-cl run records and reports its savings", () => {
   test("a long run prints raw vs shown tokens, and the log keeps the printed size", async () => {
     const home = join(tmp.path, "h1");
     const io = memoryIO({ cwd: tmp.path, env: env(home) });
@@ -66,19 +66,19 @@ describe("engram run records and reports its savings", () => {
     expect(list.text()).toMatch(/~[\d.]+k→\d+ tok/);
     const stats = memoryIO({ cwd: tmp.path, env: env(home) });
     await runCli(["stats", "--stale"], stats);
-    expect(stats.text()).toMatch(/engram run: 1 measured runs · ~[\d.]+k tokens of output → ~\d+ shown \(\d+% kept out of context\)/);
+    expect(stats.text()).toMatch(/maggi-cl run: 1 measured runs · ~[\d.]+k tokens of output → ~\d+ shown \(\d+% kept out of context\)/);
   });
   test("stats says so when nothing was measured yet", async () => {
     const io = memoryIO({ cwd: tmp.path, env: env(join(tmp.path, "h2")) });
     await runCli(["stats", "--stale"], io);
-    expect(io.text()).toContain("engram run: no measured runs yet");
+    expect(io.text()).toContain("maggi-cl run: no measured runs yet");
   });
   test("only a long run prints the early 'still running' line with its log id", async () => {
     const home = join(tmp.path, "h3");
-    const slow = memoryIO({ cwd: tmp.path, env: env(home, { ENGRAM_STILL_RUNNING_MS: "100" }) });
+    const slow = memoryIO({ cwd: tmp.path, env: env(home, { MAGGI_CL_STILL_RUNNING_MS: "100" }) });
     await runCli(["run", "--shell", "none", "--", BUN, "-e", "setTimeout(() => console.log('done'), 700)"], slow);
-    expect(slow.stdout[0]).toMatch(/^\[engram #1\] still running after 0s; if this call times out, all output so far is in: engram log 1$/);
-    const quick = memoryIO({ cwd: tmp.path, env: env(home, { ENGRAM_STILL_RUNNING_MS: "5000" }) });
+    expect(slow.stdout[0]).toMatch(/^\[maggi-cl #1\] still running after 0s; if this call times out, all output so far is in: maggi-cl log 1$/);
+    const quick = memoryIO({ cwd: tmp.path, env: env(home, { MAGGI_CL_STILL_RUNNING_MS: "5000" }) });
     await runCli(["run", "--shell", "none", "--", BUN, "-e", "console.log('fast')"], quick);
     expect(quick.text()).not.toContain("still running");
   });

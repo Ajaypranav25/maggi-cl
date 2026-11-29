@@ -24,11 +24,11 @@ jobs:
       fail-fast: true
       matrix:
         include:
-          - { os: ubuntu-latest, target: bun-linux-x64, asset: engram-linux-x64.gz }
-          - { os: ubuntu-24.04-arm, target: bun-linux-arm64, asset: engram-linux-arm64.gz }
-          - { os: macos-latest, target: bun-darwin-arm64, asset: engram-darwin-arm64.gz }
-          - { os: macos-latest, target: bun-darwin-x64, asset: engram-darwin-x64.gz }
-          - { os: windows-latest, target: bun-windows-x64, asset: engram-windows-x64.zip }
+          - { os: ubuntu-latest, target: bun-linux-x64, asset: maggi-cl-linux-x64.gz }
+          - { os: ubuntu-24.04-arm, target: bun-linux-arm64, asset: maggi-cl-linux-arm64.gz }
+          - { os: macos-latest, target: bun-darwin-arm64, asset: maggi-cl-darwin-arm64.gz }
+          - { os: macos-latest, target: bun-darwin-x64, asset: maggi-cl-darwin-x64.gz }
+          - { os: windows-latest, target: bun-windows-x64, asset: maggi-cl-windows-x64.zip }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -47,28 +47,28 @@ jobs:
       - name: Compile
         shell: bash
         run: |
-          out=dist/engram; [ "${{ runner.os }}" = Windows ] && out=dist/engram.exe
+          out=dist/maggi-cl; [ "${{ runner.os }}" = Windows ] && out=dist/maggi-cl.exe
           bun build ./src/cli.ts --compile --minify --target=${{ matrix.target }} --outfile "$out"
       - name: Sign (ad-hoc, required on Apple Silicon)
         if: runner.os == 'macOS'
-        run: codesign --force --sign - dist/engram
+        run: codesign --force --sign - dist/maggi-cl
       - name: Smoke test
         shell: bash
         run: |
           if [ "${{ matrix.target }}" = bun-darwin-x64 ]; then
-            arch -x86_64 ./dist/engram --version || echo "::warning::no Rosetta on this runner; darwin-x64 not smoke-tested"
+            arch -x86_64 ./dist/maggi-cl --version || echo "::warning::no Rosetta on this runner; darwin-x64 not smoke-tested"
           else
-            ./dist/engram* --version
-            ./dist/engram* outline README.md --depth 1 --max 5
+            ./dist/maggi-cl* --version
+            ./dist/maggi-cl* outline README.md --depth 1 --max 5
           fi
       - name: Package
         shell: bash
         run: |
           mkdir -p out
           if [ "${{ runner.os }}" = Windows ]; then
-            pwsh -NoProfile -Command "Compress-Archive -Path dist/engram.exe -DestinationPath out/${{ matrix.asset }}"
+            pwsh -NoProfile -Command "Compress-Archive -Path dist/maggi-cl.exe -DestinationPath out/${{ matrix.asset }}"
           else
-            gzip -9 -c dist/engram > "out/${{ matrix.asset }}"
+            gzip -9 -c dist/maggi-cl > "out/${{ matrix.asset }}"
           fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
@@ -89,13 +89,13 @@ jobs:
         with:
           path: out
           merge-multiple: true
-      - name: License notices (engram's, and Bun's for the embedded runtime)
+      - name: License notices (maggi-cl's, and Bun's for the embedded runtime)
         run: |
           cp LICENSE THIRD_PARTY_NOTICES.md out/
           curl -fsSL https://raw.githubusercontent.com/oven-sh/bun/bun-v1.4.3/LICENSE.md -o out/BUN-LICENSE.md
       - name: Checksums
         run: |
-          cd out && sha256sum engram-* > SHA256SUMS && cat SHA256SUMS
+          cd out && sha256sum maggi-cl-* > SHA256SUMS && cat SHA256SUMS
       - name: Release notes from CHANGELOG.md
         run: |
           awk -v head="## ${TAG#v}" 'index($0, head) == 1 { on = 1; next } on && /^## / { exit } on' CHANGELOG.md > notes.md
@@ -108,5 +108,5 @@ jobs:
           if gh release view "$TAG" > /dev/null 2>&1; then
             gh release upload "$TAG" out/* --clobber
           else
-            gh release create "$TAG" out/* --title "engram $TAG" --notes-file notes.md --verify-tag
+            gh release create "$TAG" out/* --title "maggi-cl $TAG" --notes-file notes.md --verify-tag
           fi

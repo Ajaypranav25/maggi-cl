@@ -31,7 +31,7 @@ function parseKinds(raw: string | undefined): FtsKind[] {
 
 async function main(args: ParsedArgs, io: IO): Promise<number> {
   const query = [...args.positionals, ...args.rest].join(" ").trim();
-  if (query === "") throw new UsageError("give a query, e.g. engram search moduleResolution");
+  if (query === "") throw new UsageError("give a query, e.g. maggi-cl search moduleResolution");
   const kinds = parseKinds(flagString(args, "kind"));
   const ctx = openFor(args, io);
   try {
@@ -40,7 +40,7 @@ async function main(args: ParsedArgs, io: IO): Promise<number> {
     if (ref !== undefined) {
       const resolved = resolveProjectRef(ctx, io.cwd, ref === "" ? undefined : ref);
       if (!resolved.ok) {
-        io.err(`engram search: ${resolved.message}`);
+        io.err(`maggi-cl search: ${resolved.message}`);
         return 1;
       }
       project = resolved.project;
@@ -60,13 +60,13 @@ async function main(args: ParsedArgs, io: IO): Promise<number> {
       return 0;
     }
     const mode = result.mode === "any-term" ? " (no hit had every term; showing any-term matches)" : "";
-    io.out(`engram search ${JSON.stringify(query)} · ${prs.length > 0 ? `${prs.length} PR · ` : ""}${result.hits.length} hits${mode}`);
+    io.out(`maggi-cl search ${JSON.stringify(query)} · ${prs.length > 0 ? `${prs.length} PR · ` : ""}${result.hits.length} hits${mode}`);
     for (const pr of prs) io.out(`${fmtDay(pr.ts)}  PR #${pr.number}  ${(pr.repo ?? "").padEnd(24)}  ${shortId(pr.sessionId)}  ${pr.url}`);
     for (const h of result.hits) {
       const where = projectName(h.project, ctx.home).slice(0, 18).padEnd(18);
       io.out(`${fmtDay(h.ts)}  ${h.kind.padEnd(7)}  ${where}  ${shortId(h.sessionId)}  ${oneLine(h.snippet, 150)}`);
     }
-    if (result.hits.length > 0) io.out("(replay a session: engram sessions <id>)");
+    if (result.hits.length > 0) io.out("(replay a session: maggi-cl sessions <id>)");
     return 0;
   } finally {
     ctx.close();

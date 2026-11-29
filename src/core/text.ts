@@ -1,4 +1,4 @@
-/** Small, dependency-free text helpers shared across engram. */
+/** Small, dependency-free text helpers shared across maggi-cl. */
 
 // CSI sequences, OSC sequences (BEL or ST terminated), and two-byte ESC sequences.
 // eslint-disable-next-line no-control-regex

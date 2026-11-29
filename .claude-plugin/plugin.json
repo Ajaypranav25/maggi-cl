@@ -1,18 +1,18 @@
 {
-  "name": "engram",
-  "version": "0.4.2",
+  "name": "maggi-cl",
+  "version": "0.5.0",
   "description": "Memory and context economy for coding agents: recall what fixed an error last time, digest long command output to a token budget, and outline big files before reading them. Built from your own Claude Code transcripts; everything stays local.",
   "author": {
     "name": "Ajaypranav25",
     "url": "https://github.com/Ajaypranav25"
   },
-  "homepage": "https://github.com/Ajaypranav25/engram#readme",
-  "repository": "https://github.com/Ajaypranav25/engram",
+  "homepage": "https://github.com/Ajaypranav25/maggi-cl#readme",
+  "repository": "https://github.com/Ajaypranav25/maggi-cl",
   "license": "MIT",
   "icon": "./.claude-plugin/icon.png",
-  "documentationUrl": "https://github.com/Ajaypranav25/engram#readme",
-  "supportUrl": "https://github.com/Ajaypranav25/engram/issues",
-  "privacyPolicyUrl": "https://github.com/Ajaypranav25/engram#privacy",
+  "documentationUrl": "https://github.com/Ajaypranav25/maggi-cl#readme",
+  "supportUrl": "https://github.com/Ajaypranav25/maggi-cl/issues",
+  "privacyPolicyUrl": "https://github.com/Ajaypranav25/maggi-cl#privacy",
   "keywords": ["memory", "context-window", "tokens", "transcripts", "logs", "outline", "cli"],
   "network": {
     "hosts": ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]
