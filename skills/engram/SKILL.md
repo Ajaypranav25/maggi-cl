@@ -15,11 +15,11 @@ read Claude Code transcripts; `run`, `log` and `outline` work in any agent.
 Run `engram --version`. If the command is missing, ask the user before installing it, then run
 one of these and use the full path it prints if `engram` is not on PATH yet:
 
-- macOS, Linux, Git Bash: `curl -fsSL https://raw.githubusercontent.com/Ajaypranav25/for_my_claude/main/install.sh | sh`
-- Windows PowerShell: `irm https://raw.githubusercontent.com/Ajaypranav25/for_my_claude/main/install.ps1 | iex`
+- macOS, Linux, Git Bash: `curl -fsSL https://raw.githubusercontent.com/Ajaypranav25/engram/main/install.sh | sh`
+- Windows PowerShell: `irm https://raw.githubusercontent.com/Ajaypranav25/engram/main/install.ps1 | iex`
 
 Both download a prebuilt binary from the GitHub release and verify its SHA-256 checksum. The
-Claude Code plugin (`/plugin install engram --marketplace Ajaypranav25/for_my_claude`) needs
+Claude Code plugin (`/plugin install engram --marketplace Ajaypranav25/engram`) needs
 neither: it puts `engram` on the Bash tool's PATH.
 
 ## When to reach for it
@@ -67,5 +67,5 @@ neither: it puts `engram` on the Bash tool's PATH.
   (package.json, pyproject.toml, Cargo.toml, CLAUDE.md, …). Names match by fragment: `engram brief hindsight`.
 - Memory commands accept `--days N`, `--json`, `--stale` (skip the refresh).
 - The index keeps sessions even after Claude Code deletes old transcripts (cleanupPeriodDays).
-- Source, docs and issues: https://github.com/Ajaypranav25/for_my_claude (MIT; TypeScript on Bun,
+- Source, docs and issues: https://github.com/Ajaypranav25/engram (MIT; TypeScript on Bun,
   zero runtime dependencies).

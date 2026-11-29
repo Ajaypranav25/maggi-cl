@@ -8,7 +8,7 @@ and what each one means for you.
 
 `bun run install-local` (and `bun run build`) use `bun build --compile`, which embeds the **Bun
 runtime** in the resulting `engram` / `engram.exe`. The prebuilt binaries attached to each
-[GitHub release](https://github.com/Ajaypranav25/for_my_claude/releases) are built the same way
+[GitHub release](https://github.com/Ajaypranav25/engram/releases) are built the same way
 by the release workflow, with Bun 1.4.3. Every release also attaches this file, engram's
 `LICENSE`, and `BUN-LICENSE.md` (Bun's own license file for that Bun version).
 

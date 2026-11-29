@@ -20,14 +20,14 @@ before 1.0, a minor version may change command output.
 
 Distribution: engram now installs in one step, with or without Bun.
 
-- **Claude Code plugin.** `/plugin install engram --marketplace Ajaypranav25/for_my_claude`
+- **Claude Code plugin.** `/plugin install engram --marketplace Ajaypranav25/engram`
   installs the skill and puts `engram` on the Bash tool's PATH. The launcher runs a cached
   prebuilt binary, else Bun from source, else downloads this version's binary once.
 - **Prebuilt binaries** for Linux (x64, arm64), macOS (Apple Silicon, Intel) and Windows (x64)
   on every release, with `SHA256SUMS` and license notices.
 - **One-line installers**: `install.sh` (macOS, Linux, Git Bash) and `install.ps1` (Windows
   PowerShell) download the binary, verify its checksum, and install the skill.
-- **skills.sh**: `npx skills add Ajaypranav25/for_my_claude` installs the skill into Claude Code,
+- **skills.sh**: `npx skills add Ajaypranav25/engram` installs the skill into Claude Code,
   Cursor, Codex and other agents; the skill now explains how to install the CLI it needs.
 - **CI on Windows, macOS and Linux**: typecheck, tests, standalone build and smoke test.
 

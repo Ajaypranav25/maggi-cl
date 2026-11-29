@@ -1,7 +1,7 @@
 # engram
 
-[![CI](https://github.com/Ajaypranav25/for_my_claude/actions/workflows/ci.yml/badge.svg)](https://github.com/Ajaypranav25/for_my_claude/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/Ajaypranav25/for_my_claude?label=release)](https://github.com/Ajaypranav25/for_my_claude/releases/latest)
+[![CI](https://github.com/Ajaypranav25/engram/actions/workflows/ci.yml/badge.svg)](https://github.com/Ajaypranav25/engram/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Ajaypranav25/engram?label=release)](https://github.com/Ajaypranav25/engram/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-informational)
 [![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](#get-it)
@@ -48,13 +48,13 @@ The methodology is described in [What it saves](#what-it-saves-measured).
 **Claude Code plugin** (recommended). Inside Claude Code, run:
 
 ```text
-/plugin install engram --marketplace Ajaypranav25/for_my_claude
+/plugin install engram --marketplace Ajaypranav25/engram
 ```
 
 Then start a new session. The plugin loads the skill and puts `engram` on the Bash tool's PATH. If
 you have [Bun](https://bun.sh), it runs from source; otherwise the first call downloads this
 version's prebuilt binary once (about 45 MB, checksum-verified). On Claude Code older than
-2.1.292, use two commands: `/plugin marketplace add Ajaypranav25/for_my_claude`, then
+2.1.292, use two commands: `/plugin marketplace add Ajaypranav25/engram`, then
 `/plugin install engram@ajaypranav25`. Update with `claude plugin update engram@ajaypranav25`;
 remove with `claude plugin uninstall engram@ajaypranav25`.
 
@@ -62,18 +62,18 @@ remove with `claude plugin uninstall engram@ajaypranav25`.
 
 ```sh
 # macOS, Linux, Git Bash
-curl -fsSL https://raw.githubusercontent.com/Ajaypranav25/for_my_claude/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/Ajaypranav25/engram/main/install.sh | sh
 ```
 
 ```powershell
 # Windows PowerShell
-irm https://raw.githubusercontent.com/Ajaypranav25/for_my_claude/main/install.ps1 | iex
+irm https://raw.githubusercontent.com/Ajaypranav25/engram/main/install.ps1 | iex
 ```
 
 Both scripts are short; read them first if you like: [install.sh](install.sh), [install.ps1](install.ps1).
 
 **Other agents** (Cursor, Codex, Gemini CLI and others) through [skills.sh](https://skills.sh):
-`npx skills add Ajaypranav25/for_my_claude`. On first use, the skill offers to install the CLI.
+`npx skills add Ajaypranav25/engram`. On first use, the skill offers to install the CLI.
 `run`, `log` and `outline` work in any agent; the memory commands read Claude Code transcripts.
 
 ### Or let Claude build it from source
@@ -82,15 +82,15 @@ Copy this prompt into a Claude Code session. Claude will check the requirements,
 about to run, build engram, install the executable and the skill, and verify the result.
 
 ```text
-Install engram for me: https://github.com/Ajaypranav25/for_my_claude
+Install engram for me: https://github.com/Ajaypranav25/engram
 It is a local CLI plus a Claude Code skill: memory of my past Claude Code sessions (brief, fix,
 lessons, search) and token-budgeted command output and file outlines (run, log, outline).
 Everything stays on this machine.
 
 1. Check that Bun 1.2 or newer is installed (`bun --version`). If it is missing, stop and ask me
    before installing it (official instructions: https://bun.sh).
-2. Clone the repository into a tools folder (for example ~/tools/for_my_claude) with
-   `git clone -c core.longpaths=true https://github.com/Ajaypranav25/for_my_claude`
+2. Clone the repository into a tools folder (for example ~/tools/engram) with
+   `git clone -c core.longpaths=true https://github.com/Ajaypranav25/engram`
    (the flag avoids "Filename too long" on Windows and is harmless elsewhere). If it is
    already cloned there, run `git pull` instead.
 3. Before running anything, read package.json and scripts/install.ts so you know exactly what
@@ -112,7 +112,7 @@ Everything stays on this machine.
 **Update later** with:
 
 ```text
-Update engram: in my clone of https://github.com/Ajaypranav25/for_my_claude run `git pull`,
+Update engram: in my clone of https://github.com/Ajaypranav25/engram run `git pull`,
 then `bun install` and `bun run install-local`, then show me `engram --version`.
 ```
 
@@ -302,7 +302,7 @@ The quickest routes are in [Get it](#get-it). This section covers doing it by ha
 
 ### Prebuilt binary
 
-Each [release](https://github.com/Ajaypranav25/for_my_claude/releases/latest) has standalone
+Each [release](https://github.com/Ajaypranav25/engram/releases/latest) has standalone
 executables (no Bun or Node needed) with a `SHA256SUMS` file:
 
 | Platform | Asset |
@@ -312,7 +312,7 @@ executables (no Bun or Node needed) with a `SHA256SUMS` file:
 | Windows x64 (Arm via emulation) | `engram-windows-x64.zip` |
 
 ```sh
-curl -fsSL https://github.com/Ajaypranav25/for_my_claude/releases/latest/download/engram-linux-x64.gz \
+curl -fsSL https://github.com/Ajaypranav25/engram/releases/latest/download/engram-linux-x64.gz \
   | gunzip > ~/.local/bin/engram && chmod +x ~/.local/bin/engram
 ```
 
@@ -326,7 +326,7 @@ as well, copy [skills/engram/SKILL.md](skills/engram/SKILL.md) to
 Requires [Bun](https://bun.sh) ≥ 1.2 to build. The result is a standalone executable.
 
 ```sh
-git clone -c core.longpaths=true https://github.com/Ajaypranav25/for_my_claude && cd for_my_claude
+git clone -c core.longpaths=true https://github.com/Ajaypranav25/engram && cd engram
 bun install            # dev dependencies only (typescript, @types/bun)
 bun run install-local  # compile → copy engram(.exe) to a user bin dir on PATH → install the Claude Code skill
 engram brief           # the first memory command builds the index (a few seconds); later ones refresh in ~10 ms

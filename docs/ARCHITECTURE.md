@@ -333,7 +333,7 @@ One version string lives in `package.json`, `src/version.ts` and `.claude-plugin
   Bash tool's PATH, so `bin/engram` is the entry point: a cached prebuilt binary for this version
   (`$ENGRAM_HOME/bin/engram-<version>`), else `bun src/cli.ts` (no install step: zero runtime
   dependencies), else a one-time `install.sh --to <cache>` download.
-- **skills.sh**: `npx skills add Ajaypranav25/for_my_claude` copies `skills/engram/SKILL.md`; its
+- **skills.sh**: `npx skills add Ajaypranav25/engram` copies `skills/engram/SKILL.md`; its
   "First use" section tells the agent to check `engram --version` and, with the user's consent,
   run an installer.
 - **Opening never fails on a lock SQLite refuses to wait for (0.4.1).** Switching a brand-new

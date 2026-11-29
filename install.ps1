@@ -1,6 +1,6 @@
 # Install engram on Windows from a prebuilt release binary (Windows PowerShell 5.1 or PowerShell 7).
 #
-#   irm https://raw.githubusercontent.com/Ajaypranav25/for_my_claude/main/install.ps1 | iex
+#   irm https://raw.githubusercontent.com/Ajaypranav25/engram/main/install.ps1 | iex
 #
 # Options, as environment variables set before running it:
 #   $env:ENGRAM_VERSION = "0.4.0"         install that release instead of the latest
@@ -34,7 +34,7 @@ function Add-EngramUserPath([string]$Dir, [string]$SubKey = "Environment", [swit
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
-$repo = "Ajaypranav25/for_my_claude"
+$repo = "Ajaypranav25/engram"
 $asset = "engram-windows-x64.zip"
 $version = "$env:ENGRAM_VERSION".TrimStart("v")
 $base = if ($version) { "https://github.com/$repo/releases/download/v$version" } else { "https://github.com/$repo/releases/latest/download" }

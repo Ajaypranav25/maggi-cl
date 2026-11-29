@@ -9,7 +9,7 @@ what you expected, and what engram printed (`engram log <id>` keeps the full out
 Requires [Bun](https://bun.sh) 1.2 or newer.
 
 ```sh
-git clone -c core.longpaths=true https://github.com/Ajaypranav25/for_my_claude && cd for_my_claude
+git clone -c core.longpaths=true https://github.com/Ajaypranav25/engram && cd engram
 bun install              # dev dependencies only: typescript, @types/bun
 bun test                 # the full suite, including real-shell round trips
 bunx tsc --noEmit        # strict TypeScript

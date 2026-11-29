@@ -21,7 +21,7 @@ if command -v bun >/dev/null 2>&1; then exec bun "$root/src/cli.ts" "$@"; fi
 echo "engram: Bun not found; fetching the prebuilt engram $version once (about 45 MB)..." >&2
 if ! sh "$root/install.sh" --version "$version" --to "$cached" --no-skill --quiet >&2; then
   echo "engram: download failed. Install Bun (https://bun.sh) or see" >&2
-  echo "        https://github.com/Ajaypranav25/for_my_claude#install" >&2
+  echo "        https://github.com/Ajaypranav25/engram#install" >&2
   exit 127
 fi
 exec "$cached" "$@"

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Install engram from a prebuilt release binary: macOS, Linux, or Windows (Git Bash).
 #
-#   curl -fsSL https://raw.githubusercontent.com/Ajaypranav25/for_my_claude/main/install.sh | sh
+#   curl -fsSL https://raw.githubusercontent.com/Ajaypranav25/engram/main/install.sh | sh
 #
 # Options (pass them after `sh -s --` when piping):
 #   --version X.Y.Z   install that release instead of the latest
@@ -11,7 +11,7 @@
 #   --quiet           print errors only
 set -eu
 
-repo="Ajaypranav25/for_my_claude"
+repo="Ajaypranav25/engram"
 version="" dir="" to="" skill=1 quiet=0
 
 die() { echo "engram install: $*" >&2; exit 1; }
