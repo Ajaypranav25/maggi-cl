@@ -7,7 +7,20 @@ description: Episodic memory and output distillation built from this machine's o
 
 engram indexes every Claude Code transcript on this machine (`~/.claude/projects`) into a local
 SQLite index (`~/.engram/index.db`, refreshed automatically before each query, typically < 0.3 s)
-and keeps `engram run` logs in `~/.engram/logs`. Nothing leaves the machine.
+and keeps `engram run` logs in `~/.engram/logs`. Nothing leaves the machine. The memory commands
+read Claude Code transcripts; `run`, `log` and `outline` work in any agent.
+
+## First use: is the CLI installed?
+
+Run `engram --version`. If the command is missing, ask the user before installing it, then run
+one of these and use the full path it prints if `engram` is not on PATH yet:
+
+- macOS, Linux, Git Bash: `curl -fsSL https://raw.githubusercontent.com/Ajaypranav25/for_my_claude/main/install.sh | sh`
+- Windows PowerShell: `irm https://raw.githubusercontent.com/Ajaypranav25/for_my_claude/main/install.ps1 | iex`
+
+Both download a prebuilt binary from the GitHub release and verify its SHA-256 checksum. The
+Claude Code plugin (`/plugin install engram --marketplace Ajaypranav25/for_my_claude`) needs
+neither: it puts `engram` on the Bash tool's PATH.
 
 ## When to reach for it
 
@@ -54,5 +67,5 @@ and keeps `engram run` logs in `~/.engram/logs`. Nothing leaves the machine.
   (package.json, pyproject.toml, Cargo.toml, CLAUDE.md, …). Names match by fragment: `engram brief hindsight`.
 - Memory commands accept `--days N`, `--json`, `--stale` (skip the refresh).
 - The index keeps sessions even after Claude Code deletes old transcripts (cleanupPeriodDays).
-- Source: `C:/gitrepos/for_my_claude` (TypeScript on Bun, zero runtime deps). Rebuild and reinstall
-  with `bun run install-local`; architecture in `docs/ARCHITECTURE.md`.
+- Source, docs and issues: https://github.com/Ajaypranav25/for_my_claude (MIT; TypeScript on Bun,
+  zero runtime dependencies).

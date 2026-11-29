@@ -1,0 +1,17 @@
+{
+  "name": "ajaypranav25",
+  "description": "engram: memory and context economy for coding agents",
+  "owner": {
+    "name": "Ajaypranav25",
+    "url": "https://github.com/Ajaypranav25"
+  },
+  "plugins": [
+    {
+      "name": "engram",
+      "source": "./",
+      "description": "Recall what fixed an error last time, digest long command output to a token budget, and outline big files before reading them. Built from your own Claude Code transcripts; everything stays local.",
+      "category": "productivity",
+      "tags": ["memory", "context", "tokens", "logs", "outline"]
+    }
+  ]
+}

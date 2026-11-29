@@ -302,3 +302,37 @@ Validated on 955 real files (15.7k nodes, 0 crashes, ranges within files and par
 - **Never drop rows for vanished transcripts.** Claude Code deletes old
   transcripts (`cleanupPeriodDays`); the index keeps them, so memory outlives
   the cleanup. Rows are only replaced when a file is truncated or rewritten.
+- **Schema setup is race-free (0.4).** `openDb` checks the schema version without a lock, and
+  only when it differs repeats the check inside `BEGIN IMMEDIATE` before dropping and recreating
+  tables. Several engram processes opening a fresh index at once (an agent firing `brief` and
+  `search` in parallel) therefore create it exactly once; before 0.4 a late process could drop
+  tables another was already filling. Found by the first Windows CI run.
+- **Drive-letter paths are Windows paths on every host.** `normPath` upper-cases a drive letter
+  and `pathKey` compares `X:/…` paths case-insensitively regardless of the OS reading them, so a
+  Windows transcript indexed on macOS or Linux still links `c:\app\a.ts` with `C:/app/a.ts`.
+  POSIX paths stay case-sensitive.
+
+## Distribution (0.4)
+
+One version string lives in `package.json`, `src/version.ts` and `.claude-plugin/plugin.json`;
+`test/release.test.ts` fails if they drift or if `CHANGELOG.md` lacks a section for it.
+
+- **Release** (`.github/workflows/release.yml`, on a `vX.Y.Z` tag that must equal
+  `package.json`): `bun build --compile` per target on a native runner (Linux x64/arm64, macOS
+  arm64/x64 with an ad-hoc `codesign`, Windows x64), smoke-tested where the runner can execute
+  it, packaged as `.gz` (POSIX) or `.zip` (Windows, holding `engram.exe`), then published with
+  `SHA256SUMS`, `LICENSE`, `THIRD_PARTY_NOTICES.md` and Bun's `LICENSE.md` as `BUN-LICENSE.md`.
+- **Installers**: `install.sh` (macOS, Linux, Git Bash; `--version`, `--dir`, `--to`,
+  `--no-skill`, `--quiet`) and `install.ps1` (Windows PowerShell; options via `ENGRAM_*`
+  environment variables because `irm | iex` cannot pass parameters). Both verify the asset
+  against `SHA256SUMS` before installing, install the skill from the matching tag, and use
+  `%USERPROFILE%` as home on Windows, like engram itself (Git Bash's `$HOME` can differ).
+- **Claude Code plugin**: the repository root is both the marketplace
+  (`.claude-plugin/marketplace.json`, name `ajaypranav25`, plugin source `./`) and the plugin
+  (`.claude-plugin/plugin.json`; skills auto-discovered under `skills/`). Plugin `bin/` is on the
+  Bash tool's PATH, so `bin/engram` is the entry point: a cached prebuilt binary for this version
+  (`$ENGRAM_HOME/bin/engram-<version>`), else `bun src/cli.ts` (no install step: zero runtime
+  dependencies), else a one-time `install.sh --to <cache>` download.
+- **skills.sh**: `npx skills add Ajaypranav25/for_my_claude` copies `skills/engram/SKILL.md`; its
+  "First use" section tells the agent to check `engram --version` and, with the user's consent,
+  run an installer.

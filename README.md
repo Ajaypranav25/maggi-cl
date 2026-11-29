@@ -1,5 +1,11 @@
 # engram
 
+[![CI](https://github.com/Ajaypranav25/for_my_claude/actions/workflows/ci.yml/badge.svg)](https://github.com/Ajaypranav25/for_my_claude/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/Ajaypranav25/for_my_claude?label=release)](https://github.com/Ajaypranav25/for_my_claude/releases/latest)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+![Platforms](https://img.shields.io/badge/platforms-Windows%20%C2%B7%20macOS%20%C2%B7%20Linux-informational)
+[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757)](#get-it)
+
 **Memory and context economy for coding agents.**
 
 An agent's context window is its working memory, and every token in it is paid for on every
@@ -14,7 +20,12 @@ turn. engram helps an agent (and you) spend that budget well, in two ways:
   reads the 40 lines it needs instead of the 1,400 it doesn't.
 
 Everything is local. engram reads transcripts that Claude Code already wrote, writes only under
-`~/.engram`, and makes no network calls.
+`~/.engram`, and makes no network calls. (Installing it downloads one binary from this repo's
+GitHub releases, verified against its SHA-256 checksum.)
+
+![engram run turns 623 lines of pytest output into a 21-line digest (about 14.0k to 376 tokens) that keeps the failure; engram outline maps a 289-line file with exact line ranges](docs/demo.svg)
+
+<sub>Real output: a demo project with 601 tests and one bug, then a file from this repository.</sub>
 
 ### At a glance (measured on the author's machine)
 
@@ -32,7 +43,40 @@ The methodology is described in [What it saves](#what-it-saves-measured).
 
 ---
 
-## Get it: paste this into Claude Code
+## Get it
+
+**Claude Code plugin** (recommended). Inside Claude Code, run:
+
+```text
+/plugin install engram --marketplace Ajaypranav25/for_my_claude
+```
+
+Then start a new session. The plugin loads the skill and puts `engram` on the Bash tool's PATH. If
+you have [Bun](https://bun.sh), it runs from source; otherwise the first call downloads this
+version's prebuilt binary once (about 45 MB, checksum-verified). On Claude Code older than
+2.1.292, use two commands: `/plugin marketplace add Ajaypranav25/for_my_claude`, then
+`/plugin install engram@ajaypranav25`. Update with `claude plugin update engram@ajaypranav25`;
+remove with `claude plugin uninstall engram@ajaypranav25`.
+
+**Any terminal** (the CLI plus the skill, no Bun needed):
+
+```sh
+# macOS, Linux, Git Bash
+curl -fsSL https://raw.githubusercontent.com/Ajaypranav25/for_my_claude/main/install.sh | sh
+```
+
+```powershell
+# Windows PowerShell
+irm https://raw.githubusercontent.com/Ajaypranav25/for_my_claude/main/install.ps1 | iex
+```
+
+Both scripts are short; read them first if you like: [install.sh](install.sh), [install.ps1](install.ps1).
+
+**Other agents** (Cursor, Codex, Gemini CLI and others) through [skills.sh](https://skills.sh):
+`npx skills add Ajaypranav25/for_my_claude`. On first use, the skill offers to install the CLI.
+`run`, `log` and `outline` work in any agent; the memory commands read Claude Code transcripts.
+
+### Or let Claude build it from source
 
 Copy this prompt into a Claude Code session. Claude will check the requirements, read what it is
 about to run, build engram, install the executable and the skill, and verify the result.
@@ -86,7 +130,7 @@ Prefer doing it by hand? See [Install](#install).
 
 ## Contents
 
-- [Get it: paste this into Claude Code](#get-it-paste-this-into-claude-code)
+- [Get it](#get-it)
 - [Why context is the budget](#why-context-is-the-budget)
 - [What it costs](#what-it-costs)
 - [What it saves (measured)](#what-it-saves-measured)
@@ -254,6 +298,31 @@ author's own repositories and 630 MB of transcripts.
 
 ## Install
 
+The quickest routes are in [Get it](#get-it). This section covers doing it by hand.
+
+### Prebuilt binary
+
+Each [release](https://github.com/Ajaypranav25/for_my_claude/releases/latest) has standalone
+executables (no Bun or Node needed) with a `SHA256SUMS` file:
+
+| Platform | Asset |
+|---|---|
+| Linux x64 / arm64 | `engram-linux-x64.gz` / `engram-linux-arm64.gz` |
+| macOS Apple Silicon / Intel | `engram-darwin-arm64.gz` / `engram-darwin-x64.gz` |
+| Windows x64 (Arm via emulation) | `engram-windows-x64.zip` |
+
+```sh
+curl -fsSL https://github.com/Ajaypranav25/for_my_claude/releases/latest/download/engram-linux-x64.gz \
+  | gunzip > ~/.local/bin/engram && chmod +x ~/.local/bin/engram
+```
+
+macOS binaries are ad-hoc signed. If you download one with a browser rather than `curl`, clear
+the quarantine flag once: `xattr -d com.apple.quarantine ~/.local/bin/engram`. To get the skill
+as well, copy [skills/engram/SKILL.md](skills/engram/SKILL.md) to
+`~/.claude/skills/engram/SKILL.md`.
+
+### From source
+
 Requires [Bun](https://bun.sh) ≥ 1.2 to build. The result is a standalone executable.
 
 ```sh
@@ -269,7 +338,7 @@ engram brief           # the first memory command builds the index (a few second
 reach for engram. Optionally, add one line to your `MEMORY.md` pointing at it.
 
 **Uninstall:** delete the executable, the `skills/engram` folder, and `~/.engram`. Nothing else
-is touched.
+is touched. (Plugin installs: `claude plugin uninstall engram@ajaypranav25`.)
 
 | Environment variable | Meaning |
 |---|---|
@@ -526,9 +595,12 @@ More detail, including the transcript format, lives in [docs/ARCHITECTURE.md](do
 
 ## How it was verified
 
-- **Tests:** 480 tests in 38 files: unit, integration, and end to end through real processes and
+- **Tests:** 485 tests in 39 files: unit, integration, and end to end through real processes and
   real shells (cmd.exe, PowerShell 5.1, Git Bash quoting round-trips). Line coverage is ~97%,
   with strict TypeScript.
+- **CI on Windows, macOS and Linux:** every push runs the typecheck, the full test suite, the
+  standalone build, a smoke test of the executable and the plugin launcher, and shellcheck.
+  The first cross-platform run caught a schema-creation race and a path-case bug; both fixed.
 - **Two independent reviews:** one adversarial (shell injection and quoting, concurrent indexers,
   budget-busting inputs, path traversal), one by using engram on real history and checking every
   "resolved" claim against the transcripts. All 22 evidenced findings were fixed with regression
@@ -544,13 +616,16 @@ More detail, including the transcript format, lives in [docs/ARCHITECTURE.md](do
 ## Privacy
 
 engram only reads files Claude Code already wrote on your machine. It writes only under
-`ENGRAM_HOME`, and it makes no network calls. The index contains whatever your transcripts
-contain, so treat `~/.engram` with the same care as `~/.claude`.
+`ENGRAM_HOME`, and it makes no network calls. (The install scripts and the plugin launcher
+download the release binary from GitHub once; engram itself never connects anywhere.) The index
+contains whatever your transcripts contain, so treat `~/.engram` with the same care as
+`~/.claude`.
 
 ## Limitations
 
-- **Platform.** Built and tested on Windows 11 (Git Bash, PowerShell, cmd). The POSIX code paths
-  exist but are less exercised.
+- **Platform.** CI tests every push on Windows, macOS and Linux. Day-to-day use so far has been
+  on Windows 11 (Git Bash, PowerShell, cmd), so macOS and Linux shells have seen less real-world
+  use; reports are welcome.
 - **Exit codes.** On Windows, codes of 256 and above arrive modulo 256 (a Bun limitation).
 - **Git Bash quoting.** MSYS halves a trailing backslash pair in arguments passed to native
   programs; use `--shell cmd` or `none` for those.
@@ -585,7 +660,7 @@ has already cleaned up will be gone.
 ## Development
 
 ```sh
-bun test                 # 480 tests: unit, integration, real processes and shells
+bun test                 # 485 tests: unit, integration, real processes and shells
 bun test --coverage      # threshold: 80% lines/functions (bunfig.toml)
 bunx tsc --noEmit        # strict TypeScript
 bun run install-local    # rebuild the executable and reinstall it with the skill
@@ -601,7 +676,7 @@ engram is released under the [MIT License](LICENSE). Copyright (c) 2026 Ajaypran
 |---|---|---|
 | engram's source code (this repository) | MIT | Use, modify, and share it; keep the copyright notice |
 | Runtime npm dependencies | none | engram has no runtime npm dependencies |
-| Bun runtime, embedded in the executable that `bun build --compile` produces | MIT, statically linking JavaScriptCore/WebKit (LGPL-2) and other libraries | Nothing extra to build or use it yourself. If you **redistribute a compiled binary**, include Bun's notices and follow LGPL-2, as described in [Bun's LICENSE.md](https://github.com/oven-sh/bun/blob/main/LICENSE.md) |
+| Bun runtime, embedded in the executable that `bun build --compile` produces (including the release binaries) | MIT, statically linking JavaScriptCore/WebKit (LGPL-2) and other libraries | Nothing extra to use it or build it yourself. Each release attaches the notices and Bun's license file. If you **redistribute a compiled binary** yourself, do the same and follow LGPL-2, as described in [Bun's LICENSE.md](https://github.com/oven-sh/bun/blob/main/LICENSE.md) |
 | SQLite, via `bun:sqlite` (stores the index) | Public domain | Nothing required |
 | TypeScript, `@types/bun`, `bun-types` (development only, never shipped) | Apache-2.0, MIT, MIT | Apply only to developing engram |
 

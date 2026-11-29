@@ -30,9 +30,13 @@ jobs:
         run: bun test
       - name: Build the standalone executable
         run: bun run build
-      - name: Smoke-test the executable
+      - name: Smoke-test the executable and the plugin launcher
         shell: bash
         run: |
           ./dist/engram* --version
           ./dist/engram* outline README.md --depth 1 --max 5
           ./dist/engram* run -- bun --version
+          ./bin/engram --version
+      - name: Lint the shell scripts
+        if: runner.os == 'Linux'
+        run: shellcheck install.sh bin/engram
