@@ -48,18 +48,18 @@ The agent's own recurring mistakes, mined from every failed tool call on this ma
 
 ```
 $ engram lessons
-engram lessons · all projects · 283 failed tool calls in 19 sessions · 2026-09-20 → 2026-11-29
-30 recurring patterns; top 3:
+engram lessons · all projects · 286 failed tool calls in 19 sessions · 2026-09-20 → 2026-11-29
+28 recurring patterns; top 3:
 
- 1. 65× Edit/Write · File has not been read yet. Read it first before writing to it.
-    6 sessions · last today · recovered 6/6 · usual: Read same file → retry (6/6)
+ 1. 66× Edit/Write · File has not been read yet. Read it first before writing to it.
+    6 sessions · last today · recovered 6 of 6 sampled · usual: Read same file → retry (6/6)
     → Read the file in this context before Edit/Write — also after compaction or after creating it via Bash.
  2. 26× shell · /usr/bin/bash: -c: line 48: unexpected EOF while looking for matching `''
-    6 sessions · last today · recovered 0/6 · usual: no recovery in view (6/6)
+    6 sessions · last today · recovered 1 of 6 sampled · usual: no recovery in view (5/6)
     → Unbalanced quote in a shell command — usually an apostrophe inside a single-quoted script …
- 3. 13× chrome:computer · Failed to execute action: Duration cannot exceed 10 seconds
-    1 sessions · last 5w ago · recovered 6/6 · usual: immediate different approach (6/6)
-    → Chrome waits are capped at 10s: chain several waits instead.
+ 3. 10× Edit/Write · File has been modified since read, either by the user or by a linter. …
+    4 sessions · last today · recovered 6 of 6 sampled · usual: Read same file → retry (6/6)
+    → Re-Read before editing: a formatter, linter, or the user changed it.
 ```
 
 "I've seen this before":
@@ -69,7 +69,7 @@ $ engram fix "error TS2307: Cannot find module './lexer.js'"
 engram fix · error TS2307: Cannot find module './lexer.js'
 1 best of 2 similar past failures
 
-1. ✓ resolved · 2026-11-10 · app · 11111111 "Set up app build"
+1. ✓ resolved · 100% match · 2026-11-10 · app · 11111111 "Set up app build"
    $ bun run build → exit 2
    src/main.ts(3,20): error TS2307: Cannot find module './lexer.js' or its corresponding type declarations.
    succeeded 2 calls later: $ bun run build
@@ -166,6 +166,20 @@ diagnostics, pytest sections; library frames folded) → Drain-style templates f
 **Déjà vu.** When `engram run` fails and the index already holds a strong, resolved match for the
 error, it appends one line: `[engram] seen before 2026-11-12 in app: fixed via Edit tsconfig.json:
 …[node → bundler]… → engram fix --log 12`. It never builds or refreshes the index to do this.
+
+## How it was verified
+
+Beyond 443 unit, integration and real-process tests (97% line coverage), two independent
+reviewers attacked the first version: one adversarially (shell quoting under cmd.exe, PowerShell
+and Git Bash; concurrent indexers; budget-busting inputs), one by using it on this machine's real
+history and checking every "resolved" claim against the transcripts. All 22 evidenced findings
+were fixed with regression tests or documented as platform limits:
+
+- Windows exit codes ≥ 256 arrive modulo 256 (Bun).
+- Git Bash (MSYS) halves a trailing backslash pair in arguments to native programs; use
+  `--shell cmd` or `none` for those.
+- Git worktrees that were deleted leave no metadata; engram folds them back into their repository
+  only when they follow the `repo-feature` naming and the repository still has linked worktrees.
 
 ## Privacy
 
