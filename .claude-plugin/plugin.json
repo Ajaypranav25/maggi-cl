@@ -9,6 +9,7 @@
   "homepage": "https://github.com/Ajaypranav25/engram#readme",
   "repository": "https://github.com/Ajaypranav25/engram",
   "license": "MIT",
+  "icon": "./.claude-plugin/icon.png",
   "keywords": ["memory", "context-window", "tokens", "transcripts", "logs", "outline", "cli"],
   "network": {
     "hosts": ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]
