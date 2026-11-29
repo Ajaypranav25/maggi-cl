@@ -6,7 +6,7 @@
  * slashes with an uppercase drive letter; comparisons use `pathKey`, which is
  * case-insensitive on Windows.
  */
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 
 export const IS_WINDOWS: boolean = process.platform === "win32";
@@ -128,7 +128,11 @@ export function isScratchPath(p: string, windows: boolean = IS_WINDOWS): boolean
 
 export interface PathProbe {
   exists(path: string): boolean;
+  /** Contents of a small regular file, or null (missing, a directory, too big, unreadable). */
+  readText?(path: string): string | null;
 }
+
+const MAX_GIT_FILE_BYTES = 4096;
 
 export const diskProbe: PathProbe = {
   exists: (p) => {
@@ -138,7 +142,18 @@ export const diskProbe: PathProbe = {
       return false;
     }
   },
+  readText: (p) => {
+    try {
+      const st = statSync(p);
+      return st.isFile() && st.size <= MAX_GIT_FILE_BYTES ? readFileSync(p, "utf8") : null;
+    } catch {
+      return null;
+    }
+  },
 };
+
+/** `.git` file of a linked worktree: `gitdir: <main repo>/.git/worktrees/<name>`. */
+const WORKTREE_GITDIR = /^gitdir:\s*(.+?)[\\/]\.git[\\/]worktrees[\\/][^\\/\r\n]+?\s*$/m;
 
 const GIT_MARKER = ".git";
 const STRONG_MARKERS = [
@@ -204,7 +219,7 @@ export class ProjectResolver {
     if (key === this.homeKey) return this.home;
     const start = FILE_LIKE.test(baseName(p)) ? (parentOf(p) ?? p) : p;
     const chain = this.ancestors(start);
-    for (const dir of chain) if (this.has(dir, GIT_MARKER)) return dir;
+    for (const dir of chain) if (this.has(dir, GIT_MARKER)) return this.mainWorktree(dir);
     for (const dir of chain.slice(0, STRONG_DEPTH)) if (STRONG_MARKERS.some((m) => this.has(dir, m))) return dir;
     for (const dir of chain.slice(0, WEAK_DEPTH)) if (WEAK_MARKERS.some((m) => this.has(dir, m))) return dir;
     return pathKey(start, this.windows) === this.homeKey ? this.home : start;
@@ -222,6 +237,13 @@ export class ProjectResolver {
       cur = parent;
     }
     return out;
+  }
+
+  /** A linked worktree belongs to its main repository; submodules and plain repos stay as they are. */
+  private mainWorktree(dir: string): string {
+    const text = this.probe.readText?.(`${dir}/${GIT_MARKER}`) ?? null;
+    const m = text === null ? null : WORKTREE_GITDIR.exec(text);
+    return m?.[1] !== undefined ? normPath(m[1], { windows: this.windows }) : dir;
   }
 
   private has(dir: string, marker: string): boolean {

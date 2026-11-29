@@ -1,0 +1,2 @@
+{"type":"summary","summary":"Legacy summary text","leafUuid":"c-leaf"}
+{"parentUuid":null,"isSidechain":false,"uuid":"c-u1","timestamp":"2026-11-01T10:31:00.000Z","cwd":"C:\\Users\\fixture","sessionId":"cccccccc-0000-4000-8000-000000000003","version":"2.1.300","gitBranch":"main","type":"user","message":{"role":"user","content":"Build the C thing please"}}

@@ -25,6 +25,9 @@ const PS_ENV_ASSIGN = /^\$env:[A-Za-z_][A-Za-z0-9_]*\s*=\s*(?:"[^"]*"|'[^']*'|\S
 const SET_OPTS = /^set\s+[-+][A-Za-z]+(?:\s+\w+)?\s*(?:&&|;)\s*/;
 const EXPORT_ASSIGN = /^export\s+[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|[^\s;&|]*)\s*(?:&&|;)\s*/;
 const ENGRAM_RUN = /^(?:\S*[\\/])?engram(?:\.exe)?\s+run\b\s*/i;
+/** Wrappers that only change how a command runs, not what it is. */
+const WRAPPER =
+  /^(?:timeout(?:\s+-{1,2}[A-Za-z-]+(?:[=\s]\S+)?)*\s+\d+(?:\.\d+)?[smhd]?|time|nohup|nice(?:\s+-n\s+-?\d+)?|env(?:\s+-i)?(?:\s+[A-Za-z_][A-Za-z0-9_]*=\S*)+)\s+(?=\S)/;
 const ENGRAM_VALUE_FLAGS = new Set(["--budget", "-b", "--timeout", "-t", "--shell", "--cwd", "-C"]);
 const REDIRECT_NOISE = /\s*(?:\d?>&\d|\d?>>?\s*(?:\/dev\/null|\$null|NUL)\b|\*>\s*\$null)/gi;
 const ECHO_LIKE = /^(?:echo|printf|Write-Host|Write-Output)\b/i;
@@ -186,6 +189,7 @@ export function commandKey(command: string): string {
   const firstNl = s.indexOf("\n");
   if (firstNl !== -1 && s.slice(0, firstNl).includes("<<")) s = s.slice(0, firstNl);
   s = stripEngramWrapper(stripEnvAssignments(splitCdPrefix(s).rest));
+  while (WRAPPER.test(s)) s = s.replace(WRAPPER, "");
   s = s.replace(REDIRECT_NOISE, "");
   const kept = trimTrailing(splitTopLevel(s));
   const joined = kept.map((seg, i) => (i < kept.length - 1 ? `${seg.text} ${seg.op}` : seg.text)).join(" ");

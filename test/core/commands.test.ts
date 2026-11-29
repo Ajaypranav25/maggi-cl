@@ -56,6 +56,14 @@ describe("commandKey", () => {
     expect(commandKey("engram run --budget 3000 -- npm test")).toBe("npm test");
     expect(commandKey('engram run "npm test && npm run lint"')).toBe("npm test && npm run lint");
   });
+  test("unwraps timeout/time/nohup/nice/env wrappers", () => {
+    expect(commandKey("timeout 500 npx playwright test --reporter=line")).toBe("npx playwright test --reporter=line");
+    expect(commandKey("timeout -s KILL -k 5 30s bun test")).toBe("bun test");
+    expect(commandKey("time nohup nice -n 5 make")).toBe("make");
+    expect(commandKey("env -i A=1 B=2 node x.js")).toBe("node x.js");
+    expect(commandKey("timeout")).toBe("timeout");
+    expect(commandFamily("timeout 500 npx playwright test")).toBe("npx playwright test");
+  });
   test("keeps only the first line of heredoc commands", () => {
     expect(commandKey("python - <<'EOF'\nprint(1)\nEOF")).toBe("python - <<'EOF'");
   });

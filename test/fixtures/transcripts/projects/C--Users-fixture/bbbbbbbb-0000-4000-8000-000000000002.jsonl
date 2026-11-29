@@ -1,0 +1,3 @@
+{"parentUuid":null,"isSidechain":false,"uuid":"b-u1","timestamp":"2026-11-01T10:30:00.000Z","cwd":"C:\\Users\\fixture","sessionId":"bbbbbbbb-0000-4000-8000-000000000002","version":"2.1.300","gitBranch":"main","type":"user","message":{"role":"user","content":"Hello B"}}
+{"type":"custom-title","customTitle":"My custom B","sessionId":"bbbbbbbb-0000-4000-8000-000000000002"}
+{"type":"ai-title","aiTitle":"AI B","sessionId":"bbbbbbbb-0000-4000-8000-000000000002"}

@@ -65,10 +65,13 @@ export interface TitleEvent extends EventBase {
   readonly title: string;
 }
 
-/** `away` = system/away_summary recap; `legacy` = old-format {"type":"summary"} line. */
+/**
+ * `away` = system/away_summary recap; `legacy` = old-format {"type":"summary"} line;
+ * `compact` = the harness-injected "This session is being continued…" message after compaction.
+ */
 export interface SummaryEvent extends EventBase {
   readonly kind: "summary";
-  readonly source: "away" | "legacy";
+  readonly source: "away" | "legacy" | "compact";
   readonly text: string;
 }
 

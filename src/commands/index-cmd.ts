@@ -1,5 +1,48 @@
-// LANE B owns this file: implement `main` (spec may gain flags, but keep these).
-import type { CommandModule } from "../core/io";
+// LANE B: `engram index` — bring the transcript index up to date.
+import { flagBool } from "../core/args";
+import type { CommandModule, IO, ParsedArgs } from "../core/io";
+import { claudeDir, engramHome, userHome } from "../core/paths";
+import { fmtCount, fmtDuration } from "../core/text";
+import { openDb, type Database } from "../store/db";
+import { updateIndex, type IndexReport } from "../store/indexer";
+
+interface DbTotals {
+  readonly sessions: number;
+  readonly calls: number;
+}
+
+function dbTotals(db: Database): DbTotals {
+  const row = db
+    .query<DbTotals, []>("SELECT (SELECT COUNT(*) FROM sessions) AS sessions, (SELECT COUNT(*) FROM calls) AS calls")
+    .get();
+  return row ?? { sessions: 0, calls: 0 };
+}
+
+export function formatReport(r: IndexReport, totals: DbTotals): string {
+  return [
+    `indexed ${fmtCount(r.filesUpdated)}/${fmtCount(r.filesSeen)} files`,
+    `+${fmtCount(r.linesParsed)} lines`,
+    `+${fmtCount(r.callsAdded)} calls`,
+    `+${fmtCount(r.notesAdded)} notes`,
+    fmtDuration(r.durationMs),
+    `db: ${fmtCount(totals.sessions)} sessions, ${fmtCount(totals.calls)} calls`,
+  ].join(" · ");
+}
+
+async function main(args: ParsedArgs, io: IO): Promise<number> {
+  const db = openDb(`${engramHome(io.env)}/index.db`);
+  try {
+    const report = updateIndex(db, {
+      claudeDir: claudeDir(io.env),
+      home: userHome(io.env),
+      rebuild: flagBool(args, "rebuild"),
+    });
+    if (!flagBool(args, "quiet")) io.out(formatReport(report, dbTotals(db)));
+    return 0;
+  } finally {
+    db.close();
+  }
+}
 
 export const command: CommandModule = {
   spec: {
@@ -12,7 +55,5 @@ export const command: CommandModule = {
       quiet: { type: "boolean", alias: "q", describe: "print nothing on success" },
     },
   },
-  main: async () => {
-    throw new Error("index: not implemented yet");
-  },
+  main,
 };

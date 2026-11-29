@@ -143,6 +143,20 @@ describe("ProjectResolver", () => {
     expect(r.resolve("")).toBeNull();
     expect(r.resolve(null)).toBeNull();
   });
+  test("folds linked worktrees into their main repository but leaves submodules alone", () => {
+    const files: Record<string, string> = {
+      "c:/gitrepos/app-feat/.git": "gitdir: C:/gitrepos/app/.git/worktrees/app-feat\n",
+      "c:/gitrepos/app/vendor/lib/.git": "gitdir: ../../.git/modules/lib\n",
+    };
+    const probe: PathProbe = {
+      exists: (p) => p.toLowerCase().endsWith("/.git") && ["c:/gitrepos/app/.git", ...Object.keys(files)].includes(p.toLowerCase()),
+      readText: (p) => files[p.toLowerCase()] ?? null,
+    };
+    const r = new ProjectResolver(home, probe, true);
+    expect(r.resolve("C:/gitrepos/app-feat/src/x.ts")).toBe("C:/gitrepos/app");
+    expect(r.resolve("C:/gitrepos/app/vendor/lib/a.c")).toBe("C:/gitrepos/app/vendor/lib");
+    expect(r.resolve("C:/gitrepos/app/src/y.ts")).toBe("C:/gitrepos/app");
+  });
   test("memoizes results and probes", () => {
     const probe = fakeProbe(["C:/gitrepos/app/.git"]);
     const r = new ProjectResolver(home, probe, true);
