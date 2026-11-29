@@ -13,7 +13,7 @@ describe("discoverTranscripts", () => {
     expect(files).toHaveLength(4);
     expect(files.map((f) => f.sidechain)).toEqual([false, false, false, true]);
     expect(files[3]?.sessionHint).toBe("aaaaaaaa-0000-4000-8000-000000000001");
-    expect(files[0]?.path).toMatch(/\/projects\/C--Users-fixture\/aaaaaaaa-[^/]+\.jsonl$/);
+    expect(files[0]?.path).toMatch(/\/projects\/p\/aaaaaaaa-[^/]+\.jsonl$/);
     expect(files.every((f) => f.size > 0 && Number.isInteger(f.mtimeMs))).toBe(true);
   });
 

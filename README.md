@@ -45,7 +45,9 @@ Everything stays on this machine.
 
 1. Check that Bun 1.2 or newer is installed (`bun --version`). If it is missing, stop and ask me
    before installing it (official instructions: https://bun.sh).
-2. Clone the repository into a tools folder (for example ~/tools/for_my_claude). If it is
+2. Clone the repository into a tools folder (for example ~/tools/for_my_claude) with
+   `git clone -c core.longpaths=true https://github.com/Ajaypranav25/for_my_claude`
+   (the flag avoids "Filename too long" on Windows and is harmless elsewhere). If it is
    already cloned there, run `git pull` instead.
 3. Before running anything, read package.json and scripts/install.ts so you know exactly what
    will run.
@@ -255,7 +257,7 @@ author's own repositories and 630 MB of transcripts.
 Requires [Bun](https://bun.sh) ≥ 1.2 to build. The result is a standalone executable.
 
 ```sh
-git clone https://github.com/Ajaypranav25/for_my_claude && cd for_my_claude
+git clone -c core.longpaths=true https://github.com/Ajaypranav25/for_my_claude && cd for_my_claude
 bun install            # dev dependencies only (typescript, @types/bun)
 bun run install-local  # compile → copy engram(.exe) to a user bin dir on PATH → install the Claude Code skill
 engram brief           # the first memory command builds the index (a few seconds); later ones refresh in ~10 ms

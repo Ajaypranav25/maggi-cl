@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { isNoisePrefix, parseLine } from "../../src/transcripts/parse";
 import type { LineContext, ToolResultEvent, TranscriptEvent } from "../../src/transcripts/types";
 
-const FIXTURE = join(import.meta.dir, "../fixtures/transcripts/projects/C--Users-fixture");
+const FIXTURE = join(import.meta.dir, "../fixtures/transcripts/projects/p");
 const SID = "aaaaaaaa-0000-4000-8000-000000000001";
 const MAIN: LineContext = { sessionIdHint: SID, sidechainFile: false, lastTs: "2026-01-01T00:00:00.000Z" };
 

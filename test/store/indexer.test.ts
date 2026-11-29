@@ -17,7 +17,7 @@ let mainPath: string;
 beforeEach(() => {
   tmp = makeTempDir();
   cpSync(FIXTURE_CLAUDE, tmp.path, { recursive: true });
-  mainPath = join(tmp.path, "projects", "C--Users-fixture", `${A}.jsonl`);
+  mainPath = join(tmp.path, "projects", "p", `${A}.jsonl`);
   db = openDb(":memory:");
 });
 
