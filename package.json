@@ -1,0 +1,25 @@
+{
+  "name": "engram",
+  "version": "0.1.0",
+  "description": "An exocortex for coding agents: episodic memory mined from Claude Code transcripts, plus context-budgeted command output.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "bin": {
+    "engram": "./src/cli.ts"
+  },
+  "scripts": {
+    "test": "bun test",
+    "coverage": "bun test --coverage",
+    "typecheck": "tsc --noEmit",
+    "check": "tsc --noEmit && bun test",
+    "build": "bun build ./src/cli.ts --compile --minify --outfile dist/engram"
+  },
+  "engines": {
+    "bun": ">=1.2.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "typescript": "^7.0.2"
+  }
+}
