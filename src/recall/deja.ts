@@ -13,6 +13,7 @@ import { indexPath, openRecall } from "./context";
 import { findFixes, type FixMatch } from "./fix";
 import { describeCall, projectName } from "./render";
 
+/** Stricter than fix's display floor: an unprompted line must be worth the interruption. */
 const MIN_SIMILARITY = 0.45;
 const MAX_ERROR_LINES = 40;
 const TAIL_FALLBACK = 20;

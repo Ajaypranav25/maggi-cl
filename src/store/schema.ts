@@ -4,7 +4,8 @@
  * Bump SCHEMA_VERSION whenever the DDL or the meaning of a column changes.
  */
 
-export const SCHEMA_VERSION = 1;
+/** v2: project attribution folds worktrees/vanished trees, expands ~; compaction recaps are summaries. */
+export const SCHEMA_VERSION = 2;
 
 export const DDL: readonly string[] = [
   `CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,

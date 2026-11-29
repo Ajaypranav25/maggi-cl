@@ -33,6 +33,24 @@ interface Rendered {
 }
 
 const FORCED_HEAD_LINES = 10;
+/** Mirrors core/text.estimateTokens (chars per token). */
+const CHARS_PER_TOKEN = 3.5;
+/** Widest line ever rendered, whatever the budget. */
+const MAX_LINE_WIDTH = 800;
+/** Narrowest clip width, so tiny budgets still show a readable line. */
+const MIN_LINE_WIDTH = 80;
+
+/** Widest line rendered for a budget: a quarter of the budget, between 80 and 800 chars. */
+export function lineWidthFor(budgetTokens: number): number {
+  const quarter = Math.floor((Math.max(0, budgetTokens) * CHARS_PER_TOKEN) / 4);
+  return Math.max(MIN_LINE_WIDTH, Math.min(MAX_LINE_WIDTH, quarter));
+}
+
+/** Cut a line longer than `width`, saying how much was cut and where the rest is. */
+export function clipLine(text: string, width: number): string {
+  if (text.length <= width) return text;
+  return `${text.slice(0, width)} … (+${fmtCount(text.length - width)} chars; full line in the log)`;
+}
 
 export function dupSuffix(text: string, n: number): string {
   return n > 1 && text.trim() !== "" ? `${text}  (×${fmtCount(n)})` : text;
@@ -52,7 +70,8 @@ export function collapseRuns(lines: readonly string[]): { readonly start: number
   return out;
 }
 
-function collapseRendered(rows: readonly Rendered[]): Rendered[] {
+/** Collapse identical rows (compared unclipped), then clip each row to `width`. */
+function collapseRendered(rows: readonly Rendered[], width: number): Rendered[] {
   const out: Rendered[] = [];
   let i = 0;
   while (i < rows.length) {
@@ -63,7 +82,8 @@ function collapseRendered(rows: readonly Rendered[]): Rendered[] {
       j++;
       count += (rows[j] as Rendered).count;
     }
-    out.push(j === i ? row : { index: row.index, text: dupSuffix(row.text, j - i + 1), count });
+    const text = clipLine(row.text, width);
+    out.push({ index: row.index, text: j === i ? text : dupSuffix(text, j - i + 1), count });
     i = j + 1;
   }
   return out;
@@ -99,7 +119,7 @@ function renderBlock(lines: readonly string[], sev: readonly Severity[], range: 
   const base: Rendered[] = opts.foldLibraryFrames
     ? foldLibraryFrames(lines, range.start, range.end).map((r) => ({ ...r, count: r.index < 0 ? 0 : 1 }))
     : lines.slice(range.start, range.end + 1).map((text, k) => ({ index: range.start + k, text, count: 1 }));
-  const rows = collapseRendered(base);
+  const rows = collapseRendered(base, lineWidthFor(opts.budgetTokens));
   const max = Math.max(3, opts.maxBlockLines);
   let shownRows: Rendered[] = rows;
   if (rows.length > max + 1) {
@@ -132,10 +152,13 @@ export function buildItems(
 ): Item[] {
   const items: Item[] = [];
   let cursor = 0;
+  const width = lineWidthFor(opts.budgetTokens);
   const pushLines = (from: number, to: number): void => {
     for (const run of collapseRuns(lines.slice(from, to))) {
       const start = from + run.start;
-      items.push({ kind: "line", start, end: from + run.end, sev: sev[start] as Severity, text: run.text, shown: run.end - run.start + 1 });
+      const n = run.end - run.start + 1;
+      const text = dupSuffix(clipLine(lines[start] as string, width), n);
+      items.push({ kind: "line", start, end: from + run.end, sev: sev[start] as Severity, text, shown: n });
     }
   };
   for (const block of blocks) {

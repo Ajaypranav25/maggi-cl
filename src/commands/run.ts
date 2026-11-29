@@ -25,6 +25,15 @@ function failureDejaVu(io: IO, cwd: string, record: RunRecord, lines: readonly s
   return dejaVuLine(io, errorTextFromLines(lines), project, `engram fix --log ${record.id}`);
 }
 
+/** setTimeout takes a signed 32-bit millisecond count; anything larger fires at once. */
+export const MAX_TIMEOUT_SEC = 2_147_483;
+
+export function checkedTimeout(value: number | undefined): number {
+  const sec = checkedNumber(value, "timeout", 0, true);
+  if (sec > MAX_TIMEOUT_SEC) throw new UsageError(`--timeout must be at most ${MAX_TIMEOUT_SEC} seconds`);
+  return sec;
+}
+
 export function checkedNumber(value: number | undefined, flag: string, fallback: number, allowZero: boolean): number {
   if (value === undefined) return fallback;
   if (!Number.isFinite(value) || value < 0 || (!allowZero && value === 0)) {
@@ -50,6 +59,8 @@ export const command: CommandModule = {
     details: [
       "One argument runs as a shell string; several are quoted for the shell and joined.",
       "Exits with the command's exit code (124 on timeout, 127 if it could not start).",
+      "Git Bash (MSYS) halves a trailing backslash pair in arguments to native programs; use --shell cmd or none for those.",
+      "On Windows, exit codes of 256 and above arrive modulo 256 (a Bun limitation).",
       "Follow up with: engram log last --grep PAT | --lines A:B | --errors",
     ].join("\n"),
   },
@@ -68,7 +79,7 @@ export const command: CommandModule = {
       cwd,
       budgetTokens: checkedNumber(flagNumber(args, "budget"), "budget", 2000, false),
       full: flagBool(args, "full"),
-      timeoutSec: checkedNumber(flagNumber(args, "timeout"), "timeout", 0, true),
+      timeoutSec: checkedTimeout(flagNumber(args, "timeout")),
     };
     const deps: RunDeps = { engramHome: engramHome(io.env), env: io.env, now: () => io.now() };
     const outcome = await executeRun(opts, deps);

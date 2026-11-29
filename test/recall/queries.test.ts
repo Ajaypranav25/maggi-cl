@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { activeProjects, buildBrief } from "../../src/recall/brief";
 import { findFixes, ftsOrQuery } from "../../src/recall/fix";
 import { findLessons, toolGroup } from "../../src/recall/lessons";
-import { searchIndex } from "../../src/recall/search";
+import { findPrs, searchIndex, urlPhrase } from "../../src/recall/search";
 import { listSessions, replaySession } from "../../src/recall/sessions";
 import { computeStats } from "../../src/recall/stats";
 import { findSessionByPrefix, getSession } from "../../src/recall/rows";
@@ -52,6 +52,19 @@ describe("findLessons", () => {
     expect(site.lessons.map((l) => l.headline)).toContain("exit code 1, no output");
     const strict = findLessons(f.db, { project: null, since: null, minCount: 4, limit: 10, sample: 2 });
     expect(strict.lessons).toHaveLength(0);
+  });
+  test("harness conditions are excluded by default and cross-session patterns rank first", () => {
+    const f = scenario();
+    for (let i = 0; i < 5; i++) {
+      f.call({ id: `outage-${i}`, session: S3, file: 3, seq: 100 + i, ts: `2026-11-25T09:3${i}:00.000Z`, tool: "Bash", target: "npm run dev", project: SITE, status: "error", result: "qwen3.6-colibri is temporarily unavailable, so auto mode cannot determine the safety of Bash right now." });
+      f.call({ id: `burst-${i}`, session: S3, file: 3, seq: 200 + i, ts: `2026-11-25T09:4${i}:00.000Z`, tool: "WebFetch", target: "https://x.dev", project: SITE, status: "error", result: "Request failed with status code 418" });
+    }
+    const r = findLessons(f.db, { project: null, since: null, minCount: 2, limit: 10, sample: 2 });
+    expect(r.lessons.some((l) => l.headline.includes("auto mode cannot determine"))).toBe(false);
+    expect(r.lessons[0]?.headline).toContain("File has not been read yet");
+    expect(r.lessons.findIndex((l) => l.group === "WebFetch")).toBeGreaterThan(0);
+    const all = findLessons(f.db, { project: null, since: null, minCount: 2, limit: 10, sample: 2, includeHarness: true });
+    expect(all.lessons.some((l) => l.headline.includes("auto mode cannot determine"))).toBe(true);
   });
   test("toolGroup collapses tool families", () => {
     expect(toolGroup("PowerShell")).toBe("shell");
@@ -142,10 +155,22 @@ describe("sessions and stats", () => {
     expect(turn?.reply?.text).toContain("moduleResolution");
     expect(turn?.toolCounts[0]).toEqual(["Bash", 3]);
   });
-  test("findSessionByPrefix needs 4+ chars and matches prefixes", () => {
+  test("findSessionByPrefix needs 4+ hex chars, matches prefixes, and has no wildcards", () => {
     const f = scenario();
     expect(findSessionByPrefix(f.db, "111")).toEqual([]);
     expect(findSessionByPrefix(f.db, "1111").map((s) => s.id)).toEqual([S1]);
+    expect(findSessionByPrefix(f.db, "____")).toEqual([]);
+    expect(findSessionByPrefix(f.db, "%%%%")).toEqual([]);
+    expect(findSessionByPrefix(f.db, "11111111-AAAA").map((s) => s.id)).toEqual([S1]);
+  });
+  test("findPrs answers #N, PR N, pull/N and known bare numbers; urlPhrase quotes URL tokens", () => {
+    const f = scenario();
+    for (const q of ["#3", "PR 3", "pr#3", "https://github.com/me/app/pull/3", "3"]) {
+      expect(findPrs(f.db, q).map((p) => p.number)).toEqual([3]);
+    }
+    expect(findPrs(f.db, "#99")).toEqual([]);
+    expect(findPrs(f.db, "lexer")).toEqual([]);
+    expect(urlPhrase("https://github.com/me/app/pull/3")).toBe('"https github com me app pull 3"');
   });
   test("computeStats totals", () => {
     const f = scenario();

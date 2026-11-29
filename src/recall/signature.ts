@@ -17,8 +17,6 @@ export interface ErrorDigest {
 interface Cue {
   readonly re: RegExp;
   readonly score: number;
-  /** For tracebacks the decisive line is the last one. */
-  readonly preferLast?: boolean;
 }
 
 const EXIT_LINE = /^Exit code (\d+)\s*$/;
@@ -28,22 +26,30 @@ const MAX_SIGNATURE = 160;
 const MAX_TERMS = 10;
 const HEADLINE_TERMS = 8;
 const CONTEXT_TERMS = 4;
+/** How much a cue loses between the first and the last line: earlier errors are usually causes, later ones symptoms. */
+const POSITION_PENALTY = 1.5;
 
 const CUES: readonly Cue[] = [
-  { re: /^(?:[A-Za-z_][\w.]*\.)?[A-Z]\w*(?:Error|Exception|Exit|Interrupt)\b(?::|$)/, score: 9, preferLast: true },
   { re: /\berror TS\d+\b|\berror\[E\d+\]|\bTS\d{4,5}:/, score: 9 },
+  { re: /^(?:[A-Za-z_][\w.]*\.)?[A-Z]\w*(?:Error|Exception|Exit|Interrupt)\b(?::|$)/, score: 8 },
   { re: /^Error: |^Uncaught |^panic: |^thread '.*' panicked/, score: 8 },
+  { re: /^\s*(?:×|✗|✕|✖)\s|^\s*FAIL\s|^FAILED\s|^\s*\d+:\d+\s+error\s|^\[error\]\s/i, score: 8 },
   { re: /command not found|is not recognized as (?:an internal|the name of)|No such file or directory|cannot find the path/i, score: 8 },
   { re: /^(?:error|fatal|ERROR|FATAL)(?:\[[\w-]+\])?: /, score: 7 },
-  { re: /^E\s{2,}\S|^FAILED |^FAIL\s|^npm (?:ERR!|error) /, score: 7 },
+  { re: /^E\s{2,}\S|^npm (?:ERR!|error) |\b\d+ (?:failed|failing)\b|✖ \d+ problems?/, score: 7 },
   { re: /\b(?:ENOENT|EACCES|EADDRINUSE|ECONNREFUSED|EPERM|EEXIST|ETIMEDOUT)\b/, score: 6 },
+  { re: /^\[warn\]|Code style issues/i, score: 5 },
   { re: /\berror\b/i, score: 4 },
   { re: /\bfail(?:ed|ure)?\b|\bdenied\b|\bBlocked:/i, score: 3 },
   { re: /\bcannot\b|\bcan't\b|\bnot found\b|\binvalid\b|\bunexpected\b|\bnot allowed\b|\bexceed/i, score: 2 },
 ];
+const EXCEPTION_LINE = /^(?:[A-Za-z_][\w.]*\.)?[A-Z]\w*(?:Error|Exception|Exit|Interrupt)\b(?::|$)/;
+const TRACEBACK_HEADER = /^Traceback \(most recent call last\)/;
 
 const NOISE_LINE =
   /^\s+at\s|^\s*File "|^Traceback \(most recent call last\)|^\s*[\^~]+\s*$|^\s*~*\^+~*\s*$|^\s*\+\s+(?:CategoryInfo|FullyQualifiedErrorId)|^At line:\d+/;
+/** Never a headline: runner banners, script echoes, prompts, and passing tests that merely mention "error". */
+const NOT_A_HEADLINE = /^\s*RUN\s+v\d|^>\s|^\$\s|^\s*(?:✓|✔|√)\s|^\s*PASS\s|^ok\s/;
 
 const STOP_WORDS = new Set([
   "the", "and", "for", "with", "from", "this", "that", "not", "was", "are", "but", "you", "your", "have", "has",
@@ -61,17 +67,36 @@ function cleanLines(text: string): { lines: string[]; exitCode: number | null } 
   return { lines: exit ? nonEmpty.slice(1) : nonEmpty, exitCode: exit ? Number(exit[1]) : null };
 }
 
+/** In a Python traceback the decisive line is the final exception after the last header. */
+function tracebackVerdict(lines: readonly string[]): string | null {
+  let header = -1;
+  lines.forEach((l, i) => {
+    if (TRACEBACK_HEADER.test(l)) header = i;
+  });
+  if (header < 0) return null;
+  for (let i = lines.length - 1; i > header; i--) if (EXCEPTION_LINE.test(lines[i] as string)) return lines[i] as string;
+  return null;
+}
+
 function pickHeadline(lines: readonly string[]): string {
-  let best: { line: string; score: number } | null = null;
-  for (const line of lines) {
-    if (NOISE_LINE.test(line)) continue;
+  const traceback = tracebackVerdict(lines);
+  if (traceback !== null) return clip(traceback.trim(), MAX_HEADLINE);
+  const span = Math.max(1, lines.length - 1);
+  let bestLine: string | null = null;
+  let bestScore = Number.NEGATIVE_INFINITY;
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i] as string;
+    if (NOISE_LINE.test(line) || NOT_A_HEADLINE.test(line)) continue;
     const cue = CUES.find((c) => c.re.test(line));
     if (cue === undefined) continue;
-    const beats = best === null || cue.score > best.score || (cue.score === best.score && cue.preferLast === true);
-    if (beats) best = { line, score: cue.score };
+    const score = cue.score - (POSITION_PENALTY * i) / span;
+    if (score > bestScore) {
+      bestScore = score;
+      bestLine = line;
+    }
   }
-  const fallback = lines.find((l) => !NOISE_LINE.test(l)) ?? lines[0] ?? "";
-  return clip((best?.line ?? fallback).trim(), MAX_HEADLINE);
+  const fallback = lines.find((l) => !NOISE_LINE.test(l) && !NOT_A_HEADLINE.test(l)) ?? lines[0] ?? "";
+  return clip((bestLine ?? fallback).trim(), MAX_HEADLINE);
 }
 
 /** Mask the variable parts of an error line so recurrences collapse together. */

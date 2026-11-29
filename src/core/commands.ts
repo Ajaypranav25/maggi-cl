@@ -18,8 +18,9 @@ export interface Segment {
   readonly op: string;
 }
 
+// Flags: -L/-P/-Path (bash/PowerShell), `--` (end of options), `/d` (cmd: also change drive).
 const CD_PREFIX =
-  /^\s*(?:cd|pushd|chdir|Set-Location|sl)\s+(?:-[A-Za-z]+\s+)*(?:"([^"]*)"|'([^']*)'|([^\s;&|]+))\s*(?:&&|;|\r?\n|$)\s*/i;
+  /^\s*(?:cd|pushd|chdir|Set-Location|sl)\s+(?:(?:-[A-Za-z]+|--|\/d(?=\s+\S))\s+)*(?:"([^"]*)"|'([^']*)'|([^\s;&|]+))\s*(?:&&|;|\r?\n|$)\s*/i;
 const ENV_ASSIGN = /^[A-Za-z_][A-Za-z0-9_]*=(?:"[^"]*"|'[^']*'|[^\s;&|]*)\s*(?:&&|;)?\s*/;
 const PS_ENV_ASSIGN = /^\$env:[A-Za-z_][A-Za-z0-9_]*\s*=\s*(?:"[^"]*"|'[^']*'|\S+)\s*;\s*/i;
 const SET_OPTS = /^set\s+[-+][A-Za-z]+(?:\s+\w+)?\s*(?:&&|;)\s*/;
@@ -207,10 +208,18 @@ function isBareWord(token: string | undefined): token is string {
   return token !== undefined && token.length <= MAX_BARE_WORD && /^[A-Za-z][\w:.@+-]*$/.test(token) && !looksLikePath(token);
 }
 
+/** `echo '{…}' | vercel api …`: the program that consumes piped data is the real command. */
+const DATA_SOURCES = new Set(["echo", "printf", "cat", "type", "get-content", "gc"]);
+
 /** Coarse family: `npm run build`, `bun test`, `npx vitest run`, `python build.py`, `git status`. */
 export function commandFamily(command: string): string {
-  const first = splitTopLevel(commandKey(command))[0]?.text ?? "";
+  const segments = splitTopLevel(commandKey(command));
+  let at = 0;
+  while (at < segments.length - 1 && segments[at]?.op === "|" && DATA_SOURCES.has(programName(tokenize(segments[at]?.text ?? "")[0] ?? ""))) at++;
+  const first = segments[at]?.text ?? "";
+  // Inline env assignments can lead any pipeline segment: `… | MSYS_NO_PATHCONV=1 vercel api …`.
   const tokens = tokenize(first);
+  while (tokens.length > 1 && /^[A-Za-z_][A-Za-z0-9_]*=/.test(tokens[0] as string)) tokens.shift();
   const head = tokens[0];
   if (head === undefined) return "";
   const t0 = programName(head);

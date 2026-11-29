@@ -55,7 +55,7 @@ export function normPath(input: string, opts: NormOptions = {}): string {
   const windows = opts.windows ?? IS_WINDOWS;
   let p = input.trim().replace(/^(["'])(.*)\1$/, "$2");
   if (p === "") return "";
-  p = p.replace(/^\\\\\?\\/, "").replace(/\\/g, "/");
+  p = p.replace(/^\\\\\?\\UNC\\/i, "\\\\").replace(/^\\\\\?\\/, "").replace(/\\/g, "/");
   if (windows) {
     p = p.replace(/^\/cygdrive\/([a-zA-Z])(?=\/|$)/, (_m, d: string) => `${d.toUpperCase()}:`);
     p = p.replace(/^\/([a-zA-Z])(?=\/|$)/, (_m, d: string) => `${d.toUpperCase()}:`);
@@ -183,6 +183,8 @@ const WEAK_MARKERS = [
 const STRONG_DEPTH = 6;
 const WEAK_DEPTH = 3;
 const FILE_LIKE = /\.[A-Za-z0-9]{1,8}$/;
+/** Build-output and dependency dirs are never projects themselves. */
+const ARTIFACT_DIRS = new Set(["node_modules", "dist", "build", "release", "out", "coverage", ".next", "target", "win-unpacked"]);
 
 /**
  * Attributes a path to a project root: the nearest enclosing git repository,
@@ -194,18 +196,27 @@ export class ProjectResolver {
   private readonly cache = new Map<string, string | null>();
   private readonly probed = new Map<string, boolean>();
   private readonly homeKey: string;
+  private readonly tilde: string;
 
+  /**
+   * @param tildeHome what a leading `~` meant to the shell that ran the command
+   *   (Git Bash uses $HOME, which can differ from the user profile); defaults to `home`.
+   */
   constructor(
     private readonly home: string,
     private readonly probe: PathProbe = diskProbe,
     private readonly windows: boolean = IS_WINDOWS,
+    tildeHome?: string,
   ) {
     this.homeKey = pathKey(home, windows);
+    this.tilde = tildeHome !== undefined && tildeHome !== "" ? normPath(tildeHome, { windows }) : home;
   }
 
   resolve(rawPath: string | null | undefined, base?: string | null): string | null {
     if (rawPath === null || rawPath === undefined || rawPath.trim() === "") return null;
-    const p = normPath(rawPath, { base: base ?? undefined, windows: this.windows });
+    const trimmed = rawPath.trim().replace(/^(["'])(.*)\1$/, "$2");
+    const expanded = /^~(?=$|[\\/])/.test(trimmed) ? `${this.tilde}${trimmed.slice(1)}` : trimmed;
+    const p = normPath(expanded, { base: base ?? undefined, windows: this.windows });
     if (!isAbsolutePath(p) || isScratchPath(p, this.windows)) return null;
     const key = pathKey(p, this.windows);
     const hit = this.cache.get(key);
@@ -217,12 +228,50 @@ export class ProjectResolver {
 
   private compute(p: string, key: string): string {
     if (key === this.homeKey) return this.home;
-    const start = FILE_LIKE.test(baseName(p)) ? (parentOf(p) ?? p) : p;
+    const consumer = p.replace(/\/node_modules(?:\/.*)?$/i, "");
+    const raw = FILE_LIKE.test(baseName(consumer)) ? (parentOf(consumer) ?? consumer) : consumer;
+    const start = this.aboveArtifacts(raw);
     const chain = this.ancestors(start);
     for (const dir of chain) if (this.has(dir, GIT_MARKER)) return this.mainWorktree(dir);
     for (const dir of chain.slice(0, STRONG_DEPTH)) if (STRONG_MARKERS.some((m) => this.has(dir, m))) return dir;
     for (const dir of chain.slice(0, WEAK_DEPTH)) if (WEAK_MARKERS.some((m) => this.has(dir, m))) return dir;
-    return pathKey(start, this.windows) === this.homeKey ? this.home : start;
+    if (pathKey(start, this.windows) === this.homeKey) return this.home;
+    return this.vanishedRoot(chain) ?? start;
+  }
+
+  /** Climb out of build-output/dependency dirs (`app/release/win-unpacked` → `app`). */
+  private aboveArtifacts(dir: string): string {
+    let cur = dir;
+    for (;;) {
+      const parent = parentOf(cur);
+      if (parent === null || !ARTIFACT_DIRS.has(baseName(cur).toLowerCase())) return cur;
+      cur = parent;
+    }
+  }
+
+  /**
+   * For a tree that no longer exists (a deleted worktree, a cleaned-up checkout),
+   * attribute everything to its topmost missing directory — and fold that into a
+   * sibling repository when it follows the `repo-feature` worktree naming and the
+   * sibling has linked worktrees. Returns null when the start dir exists.
+   */
+  private vanishedRoot(chain: readonly string[]): string | null {
+    const first = chain[0];
+    if (first === undefined || this.exists(first)) return null;
+    let top = first;
+    for (const dir of chain) {
+      if (this.exists(dir)) break;
+      top = dir;
+    }
+    const parent = parentOf(top);
+    // Directly under a drive root, the topmost missing dir is too coarse (it would merge unrelated trees).
+    if (parent === null || parentOf(parent) === null) return null;
+    const parts = baseName(top).split("-");
+    for (let n = parts.length - 1; n >= 1; n--) {
+      const sibling = `${parent}/${parts.slice(0, n).join("-")}`;
+      if (this.has(sibling, `${GIT_MARKER}/worktrees`)) return sibling;
+    }
+    return top;
   }
 
   /** `start` and its ancestors, stopping before home and before the filesystem root. */
@@ -247,11 +296,14 @@ export class ProjectResolver {
   }
 
   private has(dir: string, marker: string): boolean {
-    const candidate = `${dir}/${marker}`;
-    const known = this.probed.get(candidate);
+    return this.exists(`${dir}/${marker}`);
+  }
+
+  private exists(path: string): boolean {
+    const known = this.probed.get(path);
     if (known !== undefined) return known;
-    const found = this.probe.exists(candidate);
-    this.probed.set(candidate, found);
+    const found = this.probe.exists(path);
+    this.probed.set(path, found);
     return found;
   }
 }

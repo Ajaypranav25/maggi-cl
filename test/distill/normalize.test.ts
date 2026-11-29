@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { normalizeLine, normalizeLines } from "../../src/distill/normalize";
+import { expandLine, normalizeLine, normalizeLines } from "../../src/distill/normalize";
 
 describe("normalizeLine", () => {
   test("strips ANSI color codes and trailing whitespace", () => {
@@ -42,5 +42,26 @@ describe("normalizeLines", () => {
   test("returns an empty array for empty input and keeps inner blank lines", () => {
     expect(normalizeLines("")).toEqual([]);
     expect(normalizeLines("a\n\nb")).toEqual(["a", "", "b"]);
+  });
+});
+
+describe("expandLine: errors overwritten by \r survive", () => {
+  test("an earlier error segment is kept as its own line before the winner", () => {
+    expect(expandLine("error: disk full writing out.bin\rprogress 100%")).toEqual(["error: disk full writing out.bin", "progress 100%"]);
+    expect(normalizeLine("error: disk full writing out.bin\rprogress 100%")).toBe("progress 100%");
+  });
+
+  test("warnings survive too; plain progress segments do not", () => {
+    expect(expandLine("10%\rwarning: slow disk\r50%\r\x1b[2K100%")).toEqual(["warning: slow disk", "100%"]);
+    expect(expandLine("Downloading x\rDone")).toEqual(["Done"]);
+  });
+
+  test("an error that is itself the winner is not duplicated", () => {
+    expect(expandLine("error: a\rerror: a")).toEqual(["error: a"]);
+    expect(expandLine("step\rError: boom\r")).toEqual(["Error: boom"]);
+  });
+
+  test("normalizeLines splits such a line, so line numbers count the kept error", () => {
+    expect(normalizeLines("start\nerror: disk full\rprogress 100%\nend\n")).toEqual(["start", "error: disk full", "progress 100%", "end"]);
   });
 });

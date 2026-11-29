@@ -37,9 +37,13 @@ const DROPPED_PROMPT_PREFIXES: readonly string[] = [
   "<local-command-stdout>",
   "<local-command-stderr>",
   "<system-reminder>",
+  "<artifact-content-authored-by-others",
+  "[SYSTEM NOTIFICATION",
   "[Request interrupted",
   "Caveat:",
 ];
+/** Harness notices open with a self-closing tag (`<some-notice/>`); people do not type those. */
+const HARNESS_TAG_START = /^<[a-z][a-z0-9-]*\s*\/>/;
 const DENIAL_PREFIXES: readonly string[] = [
   "Permission for this action was denied",
   "The user doesn't want to proceed",
@@ -94,7 +98,7 @@ function baseOf(rec: Rec, ctx: LineContext): EventBase | null {
  */
 function promptOf(raw: string, base: EventBase, sidechain: boolean): PromptEvent | SummaryEvent | null {
   const t = raw.trimStart();
-  if (t === "" || DROPPED_PROMPT_PREFIXES.some((p) => t.startsWith(p))) return null;
+  if (t === "" || DROPPED_PROMPT_PREFIXES.some((p) => t.startsWith(p)) || HARNESS_TAG_START.test(t)) return null;
   if (t.startsWith(CONTINUATION_PREFIX)) {
     const recap = stripSystemReminders(t);
     return recap === "" ? null : { ...base, kind: "summary", source: "compact", text: recap };

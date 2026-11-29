@@ -4,7 +4,7 @@ import type { RecallContext } from "./context";
 import { activeProjects } from "./brief";
 
 export type ProjectRef =
-  | { readonly ok: true; readonly project: string; readonly via: "cwd" | "path" | "name" }
+  | { readonly ok: true; readonly project: string; readonly via: "cwd" | "path" | "name"; readonly alternatives: readonly string[] }
   | { readonly ok: false; readonly message: string };
 
 const MAX_CANDIDATES = 400;
@@ -17,12 +17,13 @@ function looksLikePath(ref: string): boolean {
 export function resolveProjectRef(ctx: RecallContext, cwd: string, ref: string | undefined): ProjectRef {
   if (ref === undefined || ref === "") {
     const p = ctx.resolver.resolve(cwd);
-    return p === null ? { ok: false, message: `cwd ${cwd} is a scratch/temp location, not a project` } : { ok: true, project: p, via: "cwd" };
+    return p === null
+      ? { ok: false, message: `cwd ${cwd} is a scratch/temp location, not a project` }
+      : { ok: true, project: p, via: "cwd", alternatives: [] };
   }
   if (looksLikePath(ref)) {
-    const expanded = ref.startsWith("~") ? `${ctx.home}${ref.slice(1)}` : ref;
-    const p = ctx.resolver.resolve(expanded, cwd);
-    return p === null ? { ok: false, message: `${ref} is not a project path` } : { ok: true, project: p, via: "path" };
+    const p = ctx.resolver.resolve(ref, cwd);
+    return p === null ? { ok: false, message: `${ref} is not a project path` } : { ok: true, project: p, via: "path", alternatives: [] };
   }
   const needle = ref.toLowerCase();
   const known = activeProjects(ctx.db, null, MAX_CANDIDATES);
@@ -31,8 +32,10 @@ export function resolveProjectRef(ctx: RecallContext, cwd: string, ref: string |
   const pool = exact.length > 0 ? exact : partial;
   const unique = [...new Map(pool.map((k) => [pathKey(k.project), k])).values()];
   if (unique.length === 0) return { ok: false, message: `no project with history matches "${ref}"` };
-  const best = [...unique].sort((a, b) => b.calls - a.calls)[0];
-  return best === undefined ? { ok: false, message: `no project matches "${ref}"` } : { ok: true, project: best.project, via: "name" };
+  const ranked = [...unique].sort((a, b) => b.calls - a.calls);
+  const best = ranked[0];
+  if (best === undefined) return { ok: false, message: `no project matches "${ref}"` };
+  return { ok: true, project: best.project, via: "name", alternatives: ranked.slice(1).map((k) => k.project) };
 }
 
 export function isHome(ctx: RecallContext, project: string): boolean {

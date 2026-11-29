@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import { parseArgs } from "../../src/core/args";
 import { UsageError } from "../../src/core/io";
+import { command as logCommand } from "../../src/commands/log";
 import { command } from "../../src/commands/run";
 import { openLogStore } from "../../src/runner/logstore";
 import { makeTempDir, memoryIO, type MemoryIO, type TempDir } from "../helpers";
@@ -80,5 +81,46 @@ describe("engram run", () => {
     await expect(run(["--cwd", `${tmp.path}/missing`, "ls"])).rejects.toBeInstanceOf(UsageError);
     await expect(run(["--budget", "0", "ls"])).rejects.toBeInstanceOf(UsageError);
     await expect(run(["--timeout", "-1", "ls"])).rejects.toBeInstanceOf(UsageError);
+  });
+});
+
+describe("engram run: review regressions", () => {
+  const HAS_BASH = process.platform !== "win32" || Bun.which("bash") !== null || Bun.file("C:/Program Files/Git/bin/bash.exe").size > 0;
+
+  test.skipIf(!HAS_BASH)("an error overwritten by \r is kept in the output and in the log, and log --grep finds it", async () => {
+    // Arrange
+    const shell = process.platform === "win32" ? "bash" : "sh";
+    // Act
+    // printf itself emits the CR (MSYS drops a literal CR from argv on its way into bash).
+    const { code, io: out } = await run(["--shell", shell, "--", "printf", "error: disk full writing out.bin\\rprogress 100%%\\n"]);
+    const target = io();
+    await logCommand.main(parseArgs(["last", "--grep", "disk"], logCommand.spec), target);
+    // Assert
+    expect(code).toBe(0);
+    expect(out.stdout[1]).toBe("error: disk full writing out.bin\nprogress 100%");
+    expect(openLogStore(tmp.path).get("last")).toMatchObject({ lines: 2 });
+    expect(target.text()).toContain("1│ error: disk full writing out.bin");
+  });
+
+  test("the stored log keeps a \r-overwritten error from a plain process too", async () => {
+    // Escaped in the JS source: the child writes the CR and LFs itself.
+    const script = "process.stdout.write('ok\\nerror: disk full writing out.bin\\rprogress 100%\\nend\\n')";
+    await run(["--shell", "none", "--", BUN, "-e", script]);
+    const last = openLogStore(tmp.path).get("last");
+    expect(last).not.toBeNull();
+    expect(openLogStore(tmp.path).readLines(last?.id ?? 0)).toEqual(["ok", "error: disk full writing out.bin", "progress 100%", "end"]);
+  });
+
+  test("--timeout above 2147483 seconds is rejected instead of firing at once", async () => {
+    await expect(run(["--timeout", "2147484", "ls"])).rejects.toThrow("--timeout must be at most 2147483 seconds");
+    await expect(run(["--timeout", "3000000", "ls"])).rejects.toBeInstanceOf(UsageError);
+  });
+
+  test("--shell cmd rejects an argument with a line break", async () => {
+    await expect(run(["--shell", "cmd", "--", "node", "-e", "a\nb"])).rejects.toBeInstanceOf(UsageError);
+  });
+
+  test("help notes the Windows exit-code limitation", () => {
+    expect(command.spec.details).toContain("256 and above arrive modulo 256");
   });
 });

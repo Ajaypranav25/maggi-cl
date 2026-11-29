@@ -24,7 +24,83 @@ output — context economy for command output:
   distill   distill text from stdin or a file down to a token budget
 ```
 
-<!-- EXAMPLES -->
+## What it looks like
+
+A failing build with 3,010 lines of output, as the agent sees it:
+
+```
+$ engram run -- npm run build
+[engram #1] exit 1 ✗ · 4.3s · 3,010 lines → 15 shown · engram log 1 --lines A:B | --grep PAT
+> app@1.0.0 build
+> vite build
+transforming (1) src/components/Widget1.tsx
+⋯ [lines 6–2402 · 2,397× "transforming (<*>) <*>"]
+warning: "useMemo" is imported from external module "react" but never used in src/hooks/useThing.ts
+⋯ [lines 2404–2998 · 595× "rendering chunks (<*>)..."]
+error during build:
+TypeError: Cannot read properties of undefined (reading 'map')
+    at buildRoutes (C:/code/app/src/router/routes.ts:42:17)
+    … 3 library frames
+✗ Build failed in 4.21s
+```
+
+The agent's own recurring mistakes, mined from every failed tool call on this machine:
+
+```
+$ engram lessons
+engram lessons · all projects · 283 failed tool calls in 19 sessions · 2026-09-20 → 2026-11-29
+30 recurring patterns; top 3:
+
+ 1. 65× Edit/Write · File has not been read yet. Read it first before writing to it.
+    6 sessions · last today · recovered 6/6 · usual: Read same file → retry (6/6)
+    → Read the file in this context before Edit/Write — also after compaction or after creating it via Bash.
+ 2. 26× shell · /usr/bin/bash: -c: line 48: unexpected EOF while looking for matching `''
+    6 sessions · last today · recovered 0/6 · usual: no recovery in view (6/6)
+    → Unbalanced quote in a shell command — usually an apostrophe inside a single-quoted script …
+ 3. 13× chrome:computer · Failed to execute action: Duration cannot exceed 10 seconds
+    1 sessions · last 5w ago · recovered 6/6 · usual: immediate different approach (6/6)
+    → Chrome waits are capped at 10s: chain several waits instead.
+```
+
+"I've seen this before":
+
+```
+$ engram fix "error TS2307: Cannot find module './lexer.js'"
+engram fix · error TS2307: Cannot find module './lexer.js'
+1 best of 2 similar past failures
+
+1. ✓ resolved · 2026-11-10 · app · 11111111 "Set up app build"
+   $ bun run build → exit 2
+   src/main.ts(3,20): error TS2307: Cannot find module './lexer.js' or its corresponding type declarations.
+   succeeded 2 calls later: $ bun run build
+   changes in between:
+     Edit tsconfig.json: "moduleResolution": "[node → bundler]",
+```
+
+Returning to a repo (names changed):
+
+```
+$ engram brief orbit
+engram brief · orbit · C:/code/orbit
+1 sessions · 268 tool calls · 4 errors · 2026-11-03 → 2026-11-04 (3w ago)
+
+open thread — 2026-11-04 · e47c2020 "Cinematic 3D timeline":
+  last ask:   deploy it to vercel
+  last reply: … now live at https://orbit.example.app and pushed to GitHub. Next, open it on your phone to confirm it works there.
+
+commands that worked here:
+  tsc             ✓8  3w ago  e.g. ./node_modules/.bin/tsc --noEmit -p .
+  vite build      ✓4  3w ago  e.g. ./node_modules/.bin/vite build
+  npx vitest run  ✓4  3w ago
+
+hot files: src/scenes/geometry.ts ×4 · src/scenes/liquidGlass.ts ×3 · src/styles.css ×3
+```
+
+And when a run fails with an error that was solved before, engram says so unprompted:
+
+```
+[engram] seen before 2026-11-10 in app: fixed via Edit tsconfig.json: "moduleResolution": "[node → bundler]", → engram fix --log 7
+```
 
 ## Why these features
 

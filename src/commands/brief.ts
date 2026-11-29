@@ -41,7 +41,7 @@ function renderBrief(b: Brief, ctx: RecallContext): string {
     for (const f of b.failures) {
       lines.push(`  ${f.count}× ${f.group} · ${oneLine(f.headline, 110)}`);
       const usual = f.pattern !== null ? ` · usual: ${f.pattern}` : "";
-      lines.push(`     recovered ${f.recovered}/${f.sampled}${usual}${f.hint !== null ? `\n     hint: ${f.hint}` : ""}`);
+      lines.push(`     recovered ${f.recovered} of ${f.sampled} sampled${usual}${f.hint !== null ? `\n     hint: ${f.hint}` : ""}`);
     }
   }
   if (b.hotFiles.length > 0) {
@@ -96,8 +96,11 @@ async function main(args: ParsedArgs, io: IO): Promise<number> {
       since: sinceTs,
       limit: flagNumber(args, "limit") ?? DEFAULT_LIMIT,
     });
-    if (flagBool(args, "json")) printJson(io, brief);
-    else io.out(renderBrief(brief, ctx));
+    if (flagBool(args, "json")) printJson(io, { ...brief, alternatives: ref.alternatives });
+    else {
+      io.out(renderBrief(brief, ctx));
+      if (ref.alternatives.length > 0) io.out(`\nalso matches "${explicit}": ${ref.alternatives.join(" · ")} (pass a path to choose)`);
+    }
     return 0;
   } finally {
     ctx.close();

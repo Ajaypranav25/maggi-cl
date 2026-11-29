@@ -184,3 +184,76 @@ describe("distill on real-world fixtures", () => {
     expect(accountedErrors(result.text)).toBe(3);
   });
 });
+
+describe("review regressions", () => {
+  test("an error overwritten by \r is kept and counted", () => {
+    // Arrange
+    const raw = "start\nerror: disk full writing out.bin\rprogress 100%\nend\n";
+    // Act
+    const r = distill(raw);
+    // Assert
+    expect(r.text).toBe("start\nerror: disk full writing out.bin\nprogress 100%\nend");
+    expect(r.stats.errorLines).toBe(1);
+    expect(r.stats.totalLines).toBe(4);
+  });
+
+  test("one enormous error line is clipped to stay within the budget", () => {
+    const r = distill(`Error: ${"y".repeat(200000)}\n`, { budgetTokens: 2000 });
+    expect(r.stats.estTokens).toBeLessThanOrEqual(2000 + 100);
+    expect(r.text).toContain("Error: yyy");
+    expect(r.text).toMatch(/ … \(\+199,\d{3} chars; full line in the log\)/);
+    expect(r.stats.errorLines).toBe(1);
+  });
+
+  test("long lines inside an error block and among kept lines are clipped too", () => {
+    const filler = Array.from({ length: 400 }, (_, i) => `step ${i} ok`);
+    const raw = [...filler, `TypeError: ${"q".repeat(50000)}`, `    at f (${"p".repeat(50000)}.js:1:1)`, ...filler, `note ${"n".repeat(50000)}`].join("\n");
+    const r = distill(raw, { budgetTokens: 1500 });
+    expect(r.stats.estTokens).toBeLessThanOrEqual(1500 + 100);
+    expect(r.text).toContain("TypeError: qqq");
+    for (const line of r.text.split("\n")) expect(line.length).toBeLessThan(900);
+  });
+
+  test("ordinary error lines are unchanged by clipping", () => {
+    const filler = Array.from({ length: 2000 }, (_, i) => `compiling module ${i} of the project`);
+    const err = "src/a.ts(3,7): error TS2322: Type 'string' is not assignable to type 'number'.";
+    const r = distill([...filler.slice(0, 1000), err, ...filler.slice(1000)].join("\n"), { budgetTokens: 400 });
+    expect(r.text.split("\n")).toContain(err);
+  });
+
+  test("a green verbose vitest run with error-named tests reports no errors", () => {
+    const lines = [
+      " RUN  v2.1.0 C:/repo",
+      "",
+      " ✓ src/core/recorder.test.ts > record > an error at the limit is an error 6ms",
+      " ✓ src/core/recorder.test.ts > record > keeps the Error message 2ms",
+      " ✓ src/core/errors.test.ts > fails fast with a clear error 1ms",
+      "",
+      " Test Files  2 passed (2)",
+      "      Tests  3 passed (3)",
+    ];
+    const r = distill(lines.join("\n"));
+    expect(r.stats.errorLines).toBe(0);
+  });
+
+  test("under-budget output collapses a big repetitive run but keeps every other line", () => {
+    // Arrange
+    const debug = Array.from({ length: 150 }, (_, i) => `debug: case ${i} value=${i * 7}`);
+    const raw = ["building", ...debug, "warning: slow", "done"].join("\n");
+    // Act
+    const r = distill(raw, { budgetTokens: 20000 });
+    // Assert
+    expect(r.stats.passthrough).toBe(false);
+    expect(r.text.split("\n")).toEqual(["building", '⋯ [lines 2–151 · 150× "debug: case <*> value=<*>"]', "warning: slow", "done"]);
+    expect(r.stats.shownLines).toBe(3);
+    expect(r.stats.warningLines).toBe(1);
+  });
+
+  test("repetition below 10 lines stays verbatim", () => {
+    const debug = Array.from({ length: 9 }, (_, i) => `debug: case ${i} value=${i * 7}`);
+    const raw = ["building", ...debug, "done"].join("\n");
+    const r = distill(raw, { budgetTokens: 20000 });
+    expect(r.stats.passthrough).toBe(true);
+    expect(r.text).toBe(raw);
+  });
+});

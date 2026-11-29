@@ -1,6 +1,6 @@
 /**
  * Step 2 of distillation: classify each normalized line by severity.
- * Order of checks: blank → strong error openers → summaries → error cues →
+ * Order of checks: blank → passing tests (info) → strong error openers → summaries → error cues →
  * noise → warnings → info. Summary lines are counted verdicts ("2 failed,
  * 12 passed") which may contain error words but are better kept as summaries.
  */
@@ -49,12 +49,21 @@ const NOISE_PREFIX =
 const PROGRESS_BAR = /[█▓▒░■□▉▊▋▌▍▎▏━]{3,}|\[[=#>\-. ]{5,}\]|^\s*\d{1,3}(?:\.\d+)?%(?:\s|$|\|)/;
 const SPINNER_ONLY = /^[\s⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏⣾⣽⣻⢿⡿⣟⣯⣷|/\\.\-]+$/;
 
+/**
+ * A passing test or check ("✓ name", "PASS file", TAP "ok 1 - name", bun "(pass)"):
+ * never an error, even when the test's name mentions one. Failure markers
+ * (✗ × ✕ FAIL, "not ok", "N failed") do not match.
+ */
+const PASSING = /^\s*(?:[✓✔√]|\(pass\)\s|(?:PASS|ok)\s)/;
+const BUILD_VERDICT = /✓ built in/;
+
 export function isBlank(line: string): boolean {
   return line.trim() === "";
 }
 
 export function classifyLine(line: string): Severity {
   if (isBlank(line)) return "noise";
+  if (PASSING.test(line)) return BUILD_VERDICT.test(line) ? "summary" : "info";
   if (STRONG_ERROR_START.test(line)) return "error";
   if (SUMMARY.test(line)) return "summary";
   const cleaned = line.replace(NOT_AN_ERROR, "");

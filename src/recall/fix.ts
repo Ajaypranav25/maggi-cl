@@ -6,7 +6,7 @@ import type { Database } from "../store/db";
 import type { CallRow } from "../store/schema";
 import { findRecovery, type Recovery } from "./recovery";
 import { getCall } from "./rows";
-import { digestError, distinctiveTerms, signatureSimilarity, type ErrorDigest } from "./signature";
+import { digestError, distinctiveTerms, normalizeSignature, signatureSimilarity, type ErrorDigest } from "./signature";
 
 export interface FixQuery {
   readonly text: string;
@@ -33,8 +33,11 @@ export interface FixResult {
 }
 
 const CANDIDATE_LIMIT = 200;
-const MIN_SIMILARITY = 0.12;
-const MIN_RANK = 0.5;
+/** Below this a "match" is a different problem: never shown, however well FTS ranked it. */
+export const MIN_FIX_SIMILARITY = 0.25;
+/** A query headline at least this long found verbatim in a past failure is exact evidence. */
+const MIN_CONTAINMENT = 12;
+const MAX_LINES_COMPARED = 80;
 const W_SIMILARITY = 0.55;
 const W_RANK = 0.35;
 const W_PROJECT = 0.1;
@@ -52,6 +55,24 @@ interface Candidate {
   readonly score: number;
 }
 
+function squash(text: string): string {
+  return text.replace(/\s+/g, " ").trim().toLowerCase();
+}
+
+/**
+ * How well a past failure matches the query: the best of headline vs headline,
+ * headline vs any line of its output (robust to a mis-picked headline), and
+ * verbatim containment of the query headline (exact evidence).
+ */
+export function matchSimilarity(query: ErrorDigest, failureText: string, failure: ErrorDigest): number {
+  const q = squash(query.headline);
+  if (q.length >= MIN_CONTAINMENT && squash(failureText).includes(q)) return 1;
+  let best = signatureSimilarity(query.signature, failure.signature);
+  const lines = failureText.split(/\r?\n/).filter((l) => l.trim() !== "").slice(0, MAX_LINES_COMPARED);
+  for (const line of lines) best = Math.max(best, signatureSimilarity(query.signature, normalizeSignature(line.trim())));
+  return best;
+}
+
 function candidates(db: Database, q: FixQuery, query: ErrorDigest, terms: readonly string[]): Candidate[] {
   const hits = db
     .query<{ ref: string; rank: number }, [string, number]>(
@@ -67,9 +88,9 @@ function candidates(db: Database, q: FixQuery, query: ErrorDigest, terms: readon
     const failure = getCall(db, hit.ref.slice(2));
     if (failure === null || failure.status !== "error" || failure.session_id === q.excludeSession) continue;
     const digest = digestError(failure.result ?? "");
-    const similarity = signatureSimilarity(query.signature, digest.signature);
+    const similarity = matchSimilarity(query, failure.result ?? "", digest);
+    if (similarity < MIN_FIX_SIMILARITY) continue;
     const rankNorm = span === 0 ? 1 : (worst - hit.rank) / span;
-    if (similarity < MIN_SIMILARITY && rankNorm < MIN_RANK) continue;
     const sameProject = q.project !== null && failure.project?.toLowerCase() === q.project.toLowerCase();
     out.push({ failure, digest, similarity, score: W_SIMILARITY * similarity + W_RANK * rankNorm + (sameProject ? W_PROJECT : 0) });
   }

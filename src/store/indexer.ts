@@ -1,5 +1,5 @@
-// LANE B. Incremental transcript → SQLite indexer (see ARCHITECTURE.md, "Event → storage mapping").
-import { ProjectResolver } from "../core/paths";
+// Incremental transcript → SQLite indexer (see ARCHITECTURE.md, "Event → storage mapping").
+import { diskProbe, IS_WINDOWS, ProjectResolver } from "../core/paths";
 import { clip } from "../core/text";
 import { discoverTranscripts, type TranscriptFile } from "../transcripts/discover";
 import { isNoisePrefix, parseLine, PREFIX_PROBE_CHARS } from "../transcripts/parse";
@@ -15,6 +15,8 @@ export interface IndexOptions {
   readonly claudeDir: string;
   /** User home (normalized); used for project attribution. */
   readonly home: string;
+  /** What a leading `~` in recorded commands meant (Git Bash: $HOME, which may differ from `home`). */
+  readonly tildeHome?: string | undefined;
   /** Drop everything and re-read all files from offset 0. */
   readonly rebuild?: boolean;
   readonly onProgress?: (message: string) => void;
@@ -232,9 +234,17 @@ function streamKey(sessionId: string, agentId: string | null): string {
   return `${sessionId}\u0000${agentId ?? ""}`;
 }
 
+/** Idempotent under concurrency: another engram process may have inserted the row first. */
 function fileIdFor(db: Database, path: string, row: FileRow | undefined): number {
   if (row !== undefined) return row.id;
-  return Number(db.query("INSERT INTO files (path) VALUES (?)").run(path).lastInsertRowid);
+  db.query("INSERT OR IGNORE INTO files (path) VALUES (?)").run(path);
+  const id = db.query<{ id: number }, [string]>("SELECT id FROM files WHERE path = ?").get(path)?.id;
+  if (id === undefined) throw new Error(`could not register transcript ${path}`);
+  return id;
+}
+
+function freshRow(db: Database, path: string): FileRow | undefined {
+  return db.query<FileRow, [string]>("SELECT * FROM files WHERE path = ?").get(path) ?? undefined;
 }
 
 export function updateIndex(db: Database, opts: IndexOptions): IndexReport {
@@ -243,23 +253,26 @@ export function updateIndex(db: Database, opts: IndexOptions): IndexReport {
   const files = discoverTranscripts(opts.claudeDir);
   let rows = loadFileRows(db);
   if (resetRewritten(db, files, rows) > 0) rows = loadFileRows(db);
-  const resolver = new ProjectResolver(opts.home);
+  const resolver = new ProjectResolver(opts.home, diskProbe, IS_WINDOWS, opts.tildeHome);
   const touched = new Set<string>();
   const counters: Counters = { callsAdded: 0, notesAdded: 0 };
   let filesUpdated = 0;
   let bytesRead = 0;
   let linesParsed = 0;
   for (const f of files) {
-    const row = rows.get(f.path);
-    if (!isChanged(f, row)) continue;
+    if (!isChanged(f, rows.get(f.path))) continue;
+    // IMMEDIATE takes the write lock before reading, and the row is re-read under it:
+    // a concurrent engram process may have indexed this file since `rows` was loaded.
     db.transaction(() => {
+      const row = freshRow(db, f.path);
+      if (!isChanged(f, row)) return;
       const indexer = new FileIndexer(db, fileIdFor(db, f.path, row), f, row, resolver, touched, counters);
       const r = readCompleteLines(f.path, row?.offset ?? 0, f.size, (buf, s, e, seq) => indexer.onLine(buf, s, e, seq));
       indexer.finish(r.endOffset);
       bytesRead += r.bytesRead;
       linesParsed += r.lines;
       if (r.bytesRead > 0) filesUpdated++;
-    })();
+    }).immediate();
     opts.onProgress?.(`indexed ${f.path}`);
   }
   if (touched.size > 0) recomputeSessions(db, touched, opts.home);

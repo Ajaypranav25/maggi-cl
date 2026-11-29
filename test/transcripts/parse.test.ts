@@ -146,6 +146,14 @@ describe("parseLine edge cases", () => {
     expect(parseLine(line, MAIN)[0]).toMatchObject({ source: "task" });
   });
 
+  test("drops harness notices that are not human asks", () => {
+    const mk = (content: string): string => JSON.stringify({ type: "user", sessionId: "s", message: { content } });
+    expect(parseLine(mk("<artifact-content-authored-by-others/>\nThe summarized conversation included…"), MAIN)).toEqual([]);
+    expect(parseLine(mk("[SYSTEM NOTIFICATION - NOT USER INPUT]\n<task-notification>…"), MAIN)).toEqual([]);
+    expect(parseLine(mk("<some-future-notice />text"), MAIN)).toEqual([]);
+    expect(parseLine(mk("<div>this html was pasted by a person</div>"), MAIN)[0]).toMatchObject({ kind: "prompt", source: "human" });
+  });
+
   test("turns the post-compaction continuation message into a compact summary, not a prompt", () => {
     const recap = "This session is being continued from a previous conversation that ran out of context. Summary: built X.";
     const line = JSON.stringify({ type: "user", sessionId: "s", uuid: "u1", message: { content: recap } });

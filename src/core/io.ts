@@ -58,10 +58,57 @@ export class UsageError extends Error {
   override readonly name = "UsageError";
 }
 
+export function isBrokenPipe(error: unknown): boolean {
+  return typeof error === "object" && error !== null && (error as { readonly code?: unknown }).code === "EPIPE";
+}
+
+/**
+ * Wrap a stream write so a reader that went away (`engram ... | head`) ends
+ * output quietly: the first EPIPE calls `onBrokenPipe` and later writes are
+ * dropped. Any other error still throws.
+ */
+export function guardedWriter(write: (chunk: string) => unknown, onBrokenPipe: () => void): (chunk: string) => void {
+  let closed = false;
+  return (chunk) => {
+    if (closed) return;
+    try {
+      write(chunk);
+    } catch (error: unknown) {
+      if (!isBrokenPipe(error)) throw error;
+      closed = true;
+      onBrokenPipe();
+    }
+  };
+}
+
+let stdoutGuarded = false;
+let stdoutGone = false;
+
+/**
+ * Asynchronous EPIPE errors arrive as 'error' events on stdout; without a
+ * listener they crash with a stack. Swallow them and stop writing, so the
+ * command still finishes (its log is kept) and exits with its own code.
+ */
+function guardStdout(): void {
+  if (stdoutGuarded) return;
+  stdoutGuarded = true;
+  process.stdout.on("error", (error: unknown) => {
+    if (!isBrokenPipe(error)) throw error;
+    stdoutGone = true;
+  });
+}
+
 export function processIO(): IO {
+  guardStdout();
+  const writeOut = guardedWriter(
+    (chunk) => (stdoutGone ? undefined : process.stdout.write(chunk)),
+    () => {
+      stdoutGone = true;
+    },
+  );
   return {
     out: (text) => {
-      process.stdout.write(`${text}\n`);
+      writeOut(`${text}\n`);
     },
     err: (text) => {
       process.stderr.write(`${text}\n`);

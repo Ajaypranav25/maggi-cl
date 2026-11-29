@@ -74,6 +74,30 @@ export function describeCall(call: CallRow, project: string | null, home: string
   }
 }
 
+const DELTA_SKIP = new Set(["file_path", "notebook_path", "old_string", "new_string", "content", "edits", "command", "description"]);
+const DELTA_VALUE_CHARS = 32;
+
+function showValue(v: unknown): string {
+  return oneLine(typeof v === "string" ? v : JSON.stringify(v) ?? String(v), DELTA_VALUE_CHARS);
+}
+
+/**
+ * When a retry of the same tool on the same target succeeded, the fix is often
+ * a changed parameter: `(+offset 2971, +limit 400)` or `(limit 2000 → 400)`.
+ */
+export function inputDelta(failure: CallRow, later: CallRow): string {
+  if (failure.tool !== later.tool || SHELL_TOOLS.has(later.tool)) return "";
+  const before = callInput(failure);
+  const after = callInput(later);
+  const parts: string[] = [];
+  for (const [k, v] of Object.entries(after)) {
+    if (DELTA_SKIP.has(k) || JSON.stringify(before[k]) === JSON.stringify(v)) continue;
+    parts.push(before[k] === undefined ? `+${k} ${showValue(v)}` : `${k} ${showValue(before[k])} → ${showValue(v)}`);
+  }
+  for (const k of Object.keys(before)) if (!(k in after) && !DELTA_SKIP.has(k)) parts.push(`-${k}`);
+  return parts.length > 0 ? ` (${parts.join(", ")})` : "";
+}
+
 export function statusMark(status: string): string {
   return status === "ok" ? "✓" : status === "error" ? "✗" : status === "denied" ? "⊘" : "…";
 }

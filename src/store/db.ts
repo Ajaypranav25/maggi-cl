@@ -5,7 +5,8 @@ import { ALL_TABLES, DDL, SCHEMA_VERSION } from "./schema";
 
 export { Database };
 
-const BUSY_TIMEOUT_MS = 5000;
+/** Generous: a concurrent engram may hold the write lock while it indexes one large transcript. */
+const BUSY_TIMEOUT_MS = 20_000;
 
 function readVersion(db: Database): number | null {
   try {

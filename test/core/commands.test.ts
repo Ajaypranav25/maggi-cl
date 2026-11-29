@@ -18,6 +18,11 @@ describe("splitCdPrefix", () => {
   test("chains relative cds onto the previous dir", () => {
     expect(splitCdPrefix("cd /c/app && cd web && bun dev")).toEqual({ dir: "/c/app/web", rest: "bun dev" });
   });
+  test("understands cmd's cd /d and the end-of-options marker", () => {
+    expect(splitCdPrefix("cd /d C:\\gitrepos\\app && dir")).toEqual({ dir: "C:\\gitrepos\\app", rest: "dir" });
+    expect(splitCdPrefix("cd -- /c/gitrepos/app && ls")).toEqual({ dir: "/c/gitrepos/app", rest: "ls" });
+    expect(splitCdPrefix("cd /d && ls")).toEqual({ dir: "/d", rest: "ls" });
+  });
   test("a bare cd is all prefix", () => {
     expect(splitCdPrefix("cd /c/app")).toEqual({ dir: "/c/app", rest: "" });
   });
@@ -88,6 +93,9 @@ describe("commandFamily", () => {
     ["C:/x/node_modules/.bin/vite.cmd build", "vite build"],
     ["bun C:/tmp/profile.ts arg", "bun profile.ts"],
     ["Get-ChildItem -Path C:/x", "get-childitem"],
+    ["echo '{\"a\":1}' | vercel api /v9/projects -X PATCH --input -", "vercel api"],
+    ["cat body.json | curl -d @- https://x.dev", "curl"],
+    ["echo '{}' | MSYS_NO_PATHCONV=1 vercel api /v9/x --input -", "vercel api"],
     ["ls", "ls"],
     ["", ""],
   ])("%s → %s", (cmd, family) => {

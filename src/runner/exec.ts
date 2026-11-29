@@ -3,7 +3,7 @@
  * arrival order, line-buffered per stream), and enforces a timeout by killing
  * the whole process tree.
  */
-import { normalizeLine } from "../distill/normalize";
+import { expandLine } from "../distill/normalize";
 
 export interface ExecOptions {
   readonly argv: readonly string[];
@@ -44,14 +44,14 @@ export class LineBuffer {
       parts.push(this.pending);
       this.pending = "";
     }
-    return parts.map(normalizeLine);
+    return parts.flatMap(expandLine);
   }
 
   flush(): string[] {
     if (this.pending === "") return [];
-    const last = normalizeLine(this.pending);
+    const last = expandLine(this.pending);
     this.pending = "";
-    return [last];
+    return last;
   }
 }
 

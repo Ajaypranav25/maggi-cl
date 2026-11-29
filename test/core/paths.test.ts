@@ -28,6 +28,9 @@ describe("normPath", () => {
     expect(normPath("/c/gitrepos", { windows: false })).toBe("/c/gitrepos");
     expect(normPath("/usr/lib/../bin/", { windows: false })).toBe("/usr/bin");
   });
+  test("maps verbatim UNC paths to //server/share", () => {
+    expect(normPath("\\\\?\\UNC\\server\\share\\repo\\a.ts", { base: "C:/Users/me", windows: true })).toBe("//server/share/repo/a.ts");
+  });
   test("strips verbatim prefix, quotes, dot segments, trailing slash", () => {
     expect(normPath("\\\\?\\C:\\a\\.\\b\\..\\c\\", W)).toBe("C:/a/c");
     expect(normPath('"C:/My Dir/x"', W)).toBe("C:/My Dir/x");
@@ -122,9 +125,36 @@ describe("ProjectResolver", () => {
     expect(r.resolve("C:/notes/site/css/a.css")).toBe("C:/notes/site");
   });
   test("falls back to the containing directory of a file", () => {
-    const r = new ProjectResolver(home, fakeProbe([]), true);
+    const r = new ProjectResolver(home, fakeProbe(["C:/Users/me/Downloads", "C:/data", "C:/data/dump"]), true);
     expect(r.resolve("C:/Users/me/Downloads/report.pdf")).toBe("C:/Users/me/Downloads");
     expect(r.resolve("C:/data/dump")).toBe("C:/data/dump");
+  });
+  test("a vanished tree is attributed to its topmost missing directory", () => {
+    const r = new ProjectResolver(home, fakeProbe(["C:/gitrepos"]), true);
+    expect(r.resolve("C:/gitrepos/old-thing/desktop/e2e/a.spec.ts")).toBe("C:/gitrepos/old-thing");
+    expect(r.resolve("C:/gitrepos/old-thing/src")).toBe("C:/gitrepos/old-thing");
+  });
+  test("but never groups a vanished tree at a drive-root child, which would merge unrelated projects", () => {
+    const r = new ProjectResolver(home, fakeProbe([]), true);
+    expect(r.resolve("C:/fixture/alpha/app.ts")).toBe("C:/fixture/alpha");
+    expect(r.resolve("C:/fixture/beta/app.ts")).toBe("C:/fixture/beta");
+  });
+  test("a vanished repo-feature dir folds into a sibling repo that has linked worktrees", () => {
+    const r = new ProjectResolver(home, fakeProbe(["C:/gitrepos", "C:/gitrepos/app/.git", "C:/gitrepos/app/.git/worktrees"]), true);
+    expect(r.resolve("C:/gitrepos/app-desk-shell/desktop/src/main.ts")).toBe("C:/gitrepos/app");
+    expect(r.resolve("C:/gitrepos/other-thing/x.ts")).toBe("C:/gitrepos/other-thing");
+  });
+  test("dependency and build-output dirs are never projects", () => {
+    const r = new ProjectResolver(home, fakeProbe(["C:/gitrepos", "C:/gitrepos/app", "C:/gitrepos/app/desktop/package.json"]), true);
+    expect(r.resolve("C:/gitrepos/app/desktop/node_modules/electron/dist/index.js")).toBe("C:/gitrepos/app/desktop");
+    expect(r.resolve("C:/gitrepos/app/release/win-unpacked/app.exe")).toBe("C:/gitrepos/app");
+  });
+  test("expands a leading ~ with the shell's home, which may differ from the profile", () => {
+    const r = new ProjectResolver(home, fakeProbe(["D:/bashhome/proj/.git"]), true, "D:\\bashhome");
+    expect(r.resolve("~/proj/src/a.ts")).toBe("D:/bashhome/proj");
+    const plain = new ProjectResolver(home, fakeProbe(["C:/Users/me/proj/.git"]), true);
+    expect(plain.resolve("~/proj")).toBe("C:/Users/me/proj");
+    expect(plain.resolve("~notauser/x")).toBeNull();
   });
   test("home itself and files directly in home resolve to home", () => {
     const r = new ProjectResolver(home, fakeProbe([]), true);

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { compactDiff, describeCall, projectName, relPath, statusMark } from "../../src/recall/render";
+import { compactDiff, describeCall, inputDelta, projectName, relPath, statusMark } from "../../src/recall/render";
 import type { CallRow } from "../../src/store/schema";
 
 const HOME = "C:/Users/me";
@@ -39,6 +39,21 @@ describe("describeCall", () => {
     expect(describeCall(row("Write", "C:/elsewhere/b.md", {}), "C:/repo", HOME)).toBe("Write C:/elsewhere/b.md");
     expect(describeCall(row("WebFetch", "https://example.com", {}), null, HOME)).toBe("WebFetch https://example.com");
     expect(describeCall({ ...row("Grep", "x", {}), input: "not json" }, null, HOME)).toBe("Grep x");
+  });
+});
+
+describe("inputDelta", () => {
+  test("names the parameters that changed between a failure and its successful retry", () => {
+    const failed = row("Read", "C:/repo/big.html", { file_path: "C:/repo/big.html", limit: 2000 });
+    const retried = row("Read", "C:/repo/big.html", { file_path: "C:/repo/big.html", offset: 2971, limit: 400 });
+    expect(inputDelta(failed, retried)).toBe(" (+offset 2971, limit 2000 → 400)");
+    expect(inputDelta(retried, failed)).toBe(" (limit 400 → 2000, -offset)");
+  });
+  test("is empty for shell tools, different tools, or identical inputs", () => {
+    const a = row("Bash", "ls", { command: "ls" });
+    expect(inputDelta(a, row("Bash", "ls -la", { command: "ls -la" }))).toBe("");
+    expect(inputDelta(row("Read", "x", {}), row("Grep", "x", {}))).toBe("");
+    expect(inputDelta(row("Read", "x", { limit: 5 }), row("Read", "x", { limit: 5 }))).toBe("");
   });
 });
 

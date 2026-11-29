@@ -4,7 +4,7 @@ import { fmtDay, oneLine, shortId } from "../core/text";
 import { MEMORY_FLAGS, openFor, printJson, since } from "../recall/flags";
 import { projectName } from "../recall/render";
 import { resolveProjectRef } from "../recall/scope";
-import { SEARCH_KINDS, searchIndex } from "../recall/search";
+import { findPrs, SEARCH_KINDS, searchIndex, urlPhrase } from "../recall/search";
 import type { FtsKind } from "../store/schema";
 
 const DEFAULT_LIMIT = 15;
@@ -45,8 +45,10 @@ async function main(args: ParsedArgs, io: IO): Promise<number> {
       }
       project = resolved.project;
     }
+    const prs = findPrs(ctx.db, query);
+    const first = prs[0];
     const result = searchIndex(ctx.db, {
-      query,
+      query: first !== undefined ? urlPhrase(first.url) : query,
       kinds,
       project,
       since: since(args, ctx),
@@ -54,11 +56,12 @@ async function main(args: ParsedArgs, io: IO): Promise<number> {
       limit: flagNumber(args, "limit") ?? DEFAULT_LIMIT,
     });
     if (flagBool(args, "json")) {
-      printJson(io, result);
+      printJson(io, { prs, ...result });
       return 0;
     }
     const mode = result.mode === "any-term" ? " (no hit had every term; showing any-term matches)" : "";
-    io.out(`engram search ${JSON.stringify(query)} · ${result.hits.length} hits${mode}`);
+    io.out(`engram search ${JSON.stringify(query)} · ${prs.length > 0 ? `${prs.length} PR · ` : ""}${result.hits.length} hits${mode}`);
+    for (const pr of prs) io.out(`${fmtDay(pr.ts)}  PR #${pr.number}  ${(pr.repo ?? "").padEnd(24)}  ${shortId(pr.sessionId)}  ${pr.url}`);
     for (const h of result.hits) {
       const where = projectName(h.project, ctx.home).slice(0, 18).padEnd(18);
       io.out(`${fmtDay(h.ts)}  ${h.kind.padEnd(7)}  ${where}  ${shortId(h.sessionId)}  ${oneLine(h.snippet, 150)}`);

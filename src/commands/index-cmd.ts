@@ -35,6 +35,7 @@ async function main(args: ParsedArgs, io: IO): Promise<number> {
     const report = updateIndex(db, {
       claudeDir: claudeDir(io.env),
       home: userHome(io.env),
+      tildeHome: io.env.HOME,
       rebuild: flagBool(args, "rebuild"),
     });
     if (!flagBool(args, "quiet")) io.out(formatReport(report, dbTotals(db)));

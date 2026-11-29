@@ -7,28 +7,34 @@ import { errorTextFromLines } from "../recall/deja";
 import { openLogStore } from "../runner/logstore";
 import { findFixes, type FixMatch, type FixResult } from "../recall/fix";
 import { MEMORY_FLAGS, openFor, printJson } from "../recall/flags";
-import { describeCall, projectName } from "../recall/render";
+import { describeCall, inputDelta, projectName } from "../recall/render";
 import { sessionTitle } from "../recall/rows";
 import { resolveProjectRef } from "../recall/scope";
 
 const DEFAULT_LIMIT = 4;
 const MAX_ACTIONS = 5;
-const OUTCOME_LABEL: Readonly<Record<string, string>> = { resolved: "✓ resolved", "worked-around": "~ worked around", unresolved: "✗ unresolved" };
+const OUTCOME_LABEL: Readonly<Record<string, string>> = {
+  resolved: "✓ resolved",
+  "worked-around": "~ a similar command later succeeded",
+  unresolved: "✗ unresolved",
+};
 
 function renderMatch(m: FixMatch, i: number, ctx: RecallContext): string[] {
   const f = m.failure;
   const title = sessionTitle(ctx.db, f.session_id);
   const exit = f.exit_code !== null && f.exit_code !== 0 ? ` → exit ${f.exit_code}` : "";
+  const match = `${Math.round(m.similarity * 100)}% match`;
   const lines = [
-    `${i + 1}. ${OUTCOME_LABEL[m.recovery.outcome] ?? m.recovery.outcome} · ${fmtDay(f.ts)} · ${projectName(f.project, ctx.home)} · ${shortId(f.session_id)} "${oneLine(title ?? "untitled", 50)}"`,
+    `${i + 1}. ${OUTCOME_LABEL[m.recovery.outcome] ?? m.recovery.outcome} · ${match} · ${fmtDay(f.ts)} · ${projectName(f.project, ctx.home)} · ${shortId(f.session_id)} "${oneLine(title ?? "untitled", 50)}"`,
     `   ${describeCall(f, f.project, ctx.home, 100)}${exit}`,
     `   ${oneLine(m.digest.headline, 160)}`,
   ];
   const r = m.recovery;
   if (r.resolvedBy !== null) {
     const retried = r.retries > 0 ? `, ${r.retries} failed retr${r.retries === 1 ? "y" : "ies"}` : "";
-    const verb = r.outcome === "resolved" ? "succeeded" : "worked around";
-    lines.push(`   ${verb} ${r.gap === 0 ? "on the next call" : `${r.gap} calls later${retried}`}: ${describeCall(r.resolvedBy, f.project, ctx.home, 90)}`);
+    const when = r.gap === 0 ? "on the next call" : `${r.gap} calls later${retried}`;
+    const what = `${describeCall(r.resolvedBy, f.project, ctx.home, 90)}${inputDelta(f, r.resolvedBy)}`;
+    lines.push(`   ${r.outcome === "resolved" ? "succeeded" : "then succeeded"} ${when}: ${what}`);
   }
   if (r.actions.length > 0) {
     lines.push(`   ${r.outcome === "unresolved" ? "what came next" : "changes in between"}:`);

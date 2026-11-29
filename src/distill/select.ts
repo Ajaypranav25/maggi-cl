@@ -103,11 +103,38 @@ function nearestBlockDistance(items: readonly Item[], totalLines: number): Int32
   return dist;
 }
 
+/** Cluster id when the item is a line of a template big enough to be summarized in a gap marker, else -1. */
+function largeTemplateOf(it: Item, templates: TemplateIndex, opts: DistillOptions): number {
+  if (it.kind !== "line") return -1;
+  const c = templates.clusterOf[it.start] ?? -1;
+  return c >= 0 && (templates.sizes[c] ?? 0) >= opts.minClusterSize ? c : -1;
+}
+
+/**
+ * Keep the head/tail window, but only one representative per large template:
+ * the rest of a repetitive run is already summarized by the gap marker.
+ */
+function keepWindow(ctx: Ctx, order: readonly number[], templates: TemplateIndex, opts: DistillOptions): void {
+  const represented = new Set<number>();
+  for (const i of order) {
+    const c = largeTemplateOf(ctx.items[i] as Item, templates, opts);
+    if (c >= 0) {
+      if (represented.has(c)) continue;
+      represented.add(c);
+    }
+    tryAdd(ctx, i);
+  }
+}
+
 function selectRest(ctx: Ctx, templates: TemplateIndex, opts: DistillOptions, totalLines: number): void {
   const { items } = ctx;
   for (let i = items.length - 1; i >= 0; i--) if ((items[i] as Item).sev === "summary") tryAdd(ctx, i);
-  for (let i = items.length - 1; i >= 0 && (items[i] as Item).end >= totalLines - opts.tailLines; i--) tryAdd(ctx, i);
-  for (let i = 0; i < items.length && (items[i] as Item).start < opts.headLines; i++) tryAdd(ctx, i);
+  const tail: number[] = [];
+  for (let i = items.length - 1; i >= 0 && (items[i] as Item).end >= totalLines - opts.tailLines; i--) tail.push(i);
+  keepWindow(ctx, tail, templates, opts);
+  const head: number[] = [];
+  for (let i = 0; i < items.length && (items[i] as Item).start < opts.headLines; i++) head.push(i);
+  keepWindow(ctx, head, templates, opts);
   const seen = new Set<number>();
   items.forEach((it, i) => {
     if (it.kind !== "line" || it.sev !== "warning") return;
@@ -235,5 +262,25 @@ export function selectAndRender(
   selectBlocks(ctx, blockIdx);
   ctx.used -= reserve;
   selectRest(ctx, templates, opts, totalLines);
+  return render(ctx, sev, templates);
+}
+
+/**
+ * Keep every item except the lines of templates with at least `minRun`
+ * members; those collapse into gap markers. Used when the output fits the
+ * budget but is mostly repetition.
+ */
+export function renderCollapsed(
+  items: readonly Item[],
+  sev: readonly Severity[],
+  templates: TemplateIndex,
+  minRun: number,
+): Selection {
+  const kept = new Uint8Array(items.length);
+  items.forEach((it, i) => {
+    const c = it.kind === "line" ? (templates.clusterOf[it.start] ?? -1) : -1;
+    kept[i] = c >= 0 && (templates.sizes[c] ?? 0) >= minRun ? 0 : 1;
+  });
+  const ctx: Ctx = { items, kept, headOnly: new Set<number>(), used: 0, limit: Number.POSITIVE_INFINITY };
   return render(ctx, sev, templates);
 }

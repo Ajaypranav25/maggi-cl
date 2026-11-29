@@ -7,7 +7,10 @@ let tmp: TempDir;
 
 beforeAll(() => {
   tmp = makeTempDir("engram-memory-");
-  scenario(`${tmp.path}/index.db`).db.close();
+  const f = scenario(`${tmp.path}/index.db`);
+  // A second, smaller project that is also called "app": name lookups must say so.
+  f.call({ id: "other-app", session: "33333333-cccc-4ccc-8ccc-000000000003", file: 3, seq: 90, ts: "2026-11-25T09:09:00.000Z", tool: "Bash", target: "make", project: "C:/elsewhere/app" });
+  f.db.close();
 });
 
 afterAll(() => {
@@ -39,10 +42,12 @@ describe("engram brief", () => {
     expect(r.out).toContain("hot files: src/lexer.ts ×1");
     expect(r.out).toContain("PRs: #3 https://github.com/me/app/pull/3");
   });
-  test("resolves a bare project name and supports --json", async () => {
+  test("resolves a bare project name, names the other matches, and supports --json", async () => {
     const r = await run(["brief", "--stale", "--json", "app"]);
     expect(r.code).toBe(0);
     expect(JSON.parse(r.out).project).toBe(APP);
+    const text = await run(["brief", "--stale", "app"]);
+    expect(text.out).toContain('also matches "app": C:/elsewhere/app (pass a path to choose)');
   });
   test("unknown names fail with a hint; home shows the landscape", async () => {
     const bad = await run(["brief", "--stale", "nosuchproject"]);
@@ -101,6 +106,9 @@ describe("engram search / sessions / stats", () => {
     expect((await run(["search", "--stale", "--kind", "bogus", "x"])).code).toBe(2);
     const kinds = await run(["search", "--stale", "--kind", "prompts,errors", "--here", "lexer"]);
     expect(kinds.code).toBe(0);
+    const pr = await run(["search", "--stale", "#3"]);
+    expect(pr.out).toContain("· 1 PR ·");
+    expect(pr.out).toContain("PR #3  me/app");
   });
   test("sessions lists, replays, and rejects unknown ids", async () => {
     const list = await run(["sessions", "--stale"]);
@@ -114,7 +122,7 @@ describe("engram search / sessions / stats", () => {
   });
   test("stats summarizes usage", async () => {
     const r = await run(["stats", "--stale"]);
-    expect(r.out).toContain("20 tool calls · 7 errors (35.0%)");
+    expect(r.out).toContain("21 tool calls · 7 errors (33.3%)");
     expect(r.out).toContain("$1.50 over 1 sessions");
   });
 });

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { findRecovery, recoverFrom, recoveryPattern, textSimilarity } from "../../src/recall/recovery";
+import { findRecovery, isCheckCommand, recoverFrom, recoveryPattern, textSimilarity } from "../../src/recall/recovery";
 import { getCall } from "../../src/recall/rows";
 import type { CallRow, CallStatus } from "../../src/store/schema";
 import { scenario } from "./fixture";
@@ -78,6 +78,42 @@ describe("recoverFrom", () => {
     const unrelated = call("Bash", "python - <<'EOF'\nfrom pathlib import Path\nfor p in Path('.').glob('*.md'): print(p)\nEOF");
     expect(recoverFrom(failure, [unrelated]).outcome).toBe("unresolved");
     expect(recoverFrom(failure, [unrelated, edited]).resolvedBy?.id).toBe(edited.id);
+  });
+  test("a --help or read-only probe never counts as working around a failure", () => {
+    const failure = call("Bash", "vercel api /v9/projects/x -X PATCH -d '{\"a\":1}'", "error");
+    const probe = call("Bash", "vercel api --help | grep input");
+    const real = call("Bash", "echo '{\"a\":1}' | vercel api /v9/projects/x -X PATCH --input -");
+    const r = recoverFrom(failure, [probe, real]);
+    expect(r.resolvedBy?.id).toBe(real.id);
+    expect(r.outcome).toBe("worked-around");
+  });
+  test("a probe can resolve a failed probe", () => {
+    const failure = call("Bash", "git status", "error");
+    expect(recoverFrom(failure, [call("Bash", "git status")]).outcome).toBe("resolved");
+  });
+  test("the same script with different interpreter flags is the same action", () => {
+    const failure = call("Bash", "python -I tools/info.py --all", "error");
+    expect(recoverFrom(failure, [call("Bash", "python -E -P tools/info.py --all")]).outcome).toBe("resolved");
+  });
+  test("a failed heredoc write is resolved by a later Write of the same file", () => {
+    const failure = call("Bash", "cat > src/x.ts <<'EOF'\nconst a = 'it's';\nEOF", "error");
+    const r = recoverFrom(failure, [call("Write", "C:/app/src/x.ts")]);
+    expect(r.outcome).toBe("resolved");
+    expect(recoverFrom(failure, [call("Write", "C:/app/src/other.ts")]).outcome).toBe("unresolved");
+  });
+  test("a failed chain is not 'worked around' by a sibling run of one link", () => {
+    const failure = call("Bash", "npx vitest run src/a && npx prettier --check .", "error");
+    expect(recoverFrom(failure, [call("Bash", "npx vitest run src/b")]).outcome).toBe("unresolved");
+  });
+  test("checks (tests, lint, typecheck) are not listed as changes", () => {
+    const failure = call("Bash", "bun run build", "error");
+    const edit = call("Edit", "C:/app/a.ts");
+    const r = recoverFrom(failure, [call("Bash", "bun test"), call("Bash", "npx tsc --noEmit"), edit, call("Bash", "bun run build")]);
+    expect(r.actions.map((a) => a.id)).toEqual([edit.id]);
+  });
+  test("isCheckCommand looks at the program, not at any word", () => {
+    expect(["bun test", "npx vitest run x", "npm run lint", "npx tsc --noEmit", "npx prettier --check .", "cargo clippy", "python -m pytest -x"].map(isCheckCommand)).toEqual([true, true, true, true, true, true, true]);
+    expect(["npm install -D vitest", "npx prettier --write .", "bun run build", "git commit -m 'fix tests'"].map(isCheckCommand)).toEqual([false, false, false, false]);
   });
   test("textSimilarity", () => {
     expect(textSimilarity("import json load", "import json load")).toBe(1);

@@ -156,8 +156,8 @@ a no-change update in < 300 ms. Wrap each file's writes in one transaction.
 `distill(raw, opts) → { text, stats }`, pure and deterministic.
 
 1. **Normalize** (`normalize.ts`): CRLF → LF; per line, resolve carriage
-   returns terminal-style (text after the last `\r` overwrites from column 0;
-   keep the longer tail of the previous content if the overwrite is shorter),
+   returns for a reader (the last `\r` segment with visible text wins — a
+   terminal-faithful merge would turn `Downloading x\rDone` into `Doneloading x`),
    apply backspaces, strip ANSI (CSI/OSC/ESC), drop other control chars except
    tab, trim trailing whitespace. Line numbers below refer to these lines.
 2. **Classify** (`classify.ts`) each line: `error` | `warning` | `summary` |
@@ -237,3 +237,28 @@ only; `--list` prints recent runs (`#12  exit 1  3.2s  2026-11-29 18:40
 bun test  · C:/gitrepos/x`).
 
 `engram distill [file] [--budget N]`: distill a file or stdin.
+
+## Integration-time decisions (main loop)
+
+- **Worktrees fold into their main repo.** A `.git` *file* reading
+  `gitdir: <repo>/.git/worktrees/<name>` attributes the worktree to `<repo>`
+  (`ProjectResolver.mainWorktree`). Submodules (`.git/modules/…`) stay separate.
+  Deleted worktrees leave no metadata, so they remain separate projects.
+- **Compaction recaps are summaries, not prompts.** A user message starting
+  "This session is being continued from a previous conversation" becomes a
+  `summary` event with source `compact`, so `brief`'s "last ask" is a real ask.
+- **Resolution claims are conservative.** A later call "resolves" a failure only
+  when it is the same action: same normalized command (and, for heredocs and
+  `-c/-e` inline scripts, a body with ≥ 0.4 word-set Jaccard similarity), or
+  the same file for edit tools. Family-level matches ("worked around") are
+  never made for generic plumbing (`cat`, `sed`, `mkdir`, …) or inline-script
+  families. The recovery pattern prefers the most explanatory action: a Read
+  of the failed file, then an edit, then a command.
+- **Déjà vu** (`src/recall/deja.ts`): on a failing `engram run` (not a timeout
+  or spawn failure), look up the error in the *existing* index without
+  refreshing (past fixes are already there; never build an index inside
+  `run`), and print one line only for a resolved match with signature
+  similarity ≥ 0.45. `ENGRAM_NO_DEJA=1` disables it.
+- **Never drop rows for vanished transcripts.** Claude Code deletes old
+  transcripts (`cleanupPeriodDays`); the index keeps them, so memory outlives
+  the cleanup. Rows are only replaced when a file is truncated or rewritten.

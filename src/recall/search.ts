@@ -28,6 +28,38 @@ export interface SearchResult {
 }
 
 export const SEARCH_KINDS: readonly FtsKind[] = ["prompt", "task", "slash", "text", "summary", "command", "error", "edit", "call"];
+
+export interface PrHit {
+  readonly number: number;
+  readonly repo: string | null;
+  readonly url: string;
+  readonly sessionId: string;
+  readonly ts: string | null;
+}
+
+const PR_QUERY = /^(?:pr\s*#?|#)(\d{1,7})$|(?:^|\/)pull\/(\d{1,7})\/?$/i;
+const BARE_NUMBER = /^\d{1,7}$/;
+
+/** `#11`, `PR 11`, `…/pull/11` (or a bare number that is a known PR) → the recorded pull requests. */
+export function findPrs(db: Database, query: string): PrHit[] {
+  const q = query.trim();
+  const m = PR_QUERY.exec(q);
+  const n = m !== null ? Number(m[1] ?? m[2]) : BARE_NUMBER.test(q) ? Number(q) : null;
+  if (n === null) return [];
+  const rows = db
+    .query<{ number: number; repo: string | null; url: string; session_id: string; ts: string | null }, [number]>(
+      "SELECT number, repo, url, session_id, ts FROM prs WHERE number = ? ORDER BY ts DESC",
+    )
+    .all(n);
+  const byUrl = new Map<string, PrHit>();
+  for (const r of rows) if (!byUrl.has(r.url)) byUrl.set(r.url, { number: r.number, repo: r.repo, url: r.url, sessionId: r.session_id, ts: r.ts });
+  return [...byUrl.values()];
+}
+
+/** FTS phrase query matching mentions of a URL (the tokenizer splits it on punctuation). */
+export function urlPhrase(url: string): string {
+  return `"${url.split(/[^\p{L}\p{N}]+/u).filter((t) => t !== "").join(" ")}"`;
+}
 const FTS_SYNTAX = /["*()]|\b(?:AND|OR|NOT|NEAR)\b/;
 const SNIPPET_TOKENS = 14;
 

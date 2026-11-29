@@ -32,7 +32,7 @@ export function openRecall(io: IO, opts: OpenOptions): RecallContext {
   let report: IndexReport | null = null;
   if (opts.refresh) {
     try {
-      report = updateIndex(db, { claudeDir: claudeDir(io.env), home });
+      report = updateIndex(db, { claudeDir: claudeDir(io.env), home, tildeHome: io.env.HOME });
     } catch (error: unknown) {
       const reason = error instanceof Error ? error.message : String(error);
       io.err(`engram: index refresh failed (${reason}); answering from the existing index`);

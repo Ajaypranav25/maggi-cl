@@ -3,7 +3,7 @@
  * did next in the same transcript stream: the first later success of the
  * "same" action, and the changes made in between (the likely fix).
  */
-import { commandFamily, commandKey, isReadOnlyCommand } from "../core/commands";
+import { commandFamily, commandKey, isReadOnlyCommand, programName, splitTopLevel, tokenize } from "../core/commands";
 import { pathKey } from "../core/paths";
 import type { Database } from "../store/db";
 import type { CallRow } from "../store/schema";
@@ -34,11 +34,48 @@ const GENERIC_PROGRAMS = new Set([
 ]);
 const INLINE_SCRIPT_FLAGS = new Set(["-c", "-e", "-", "-p", "--eval", "-command"]);
 const INLINE_SCRIPT = /<<|\s-(?:c|e|p|-eval|Command)\s/;
+const HELP_INVOCATION = /(?:^|\s)(?:--help|-h|help|--version|-V)(?:\s|$)/;
+const SCRIPT_FILE = /\.(?:py|[cm]?[jt]s|sh|ps1|rb|pl|php|lua)$/i;
+const HEREDOC_TARGET = /(?:^|[;&|]\s*)(?:cat\s*>{1,2}|tee(?:\s+-a)?)\s*("[^"]+"|'[^']+'|[^\s<>|;&]+)\s*<</;
+/** Runs that check the work rather than change it (matched on the command family, i.e. the program position). */
+const CHECK_FAMILY =
+  /^(?:(?:npx|bunx|pnpx|uvx|pnpm dlx|yarn dlx) )?(?:vitest|jest|pytest|mocha|playwright test|tsc|eslint|ruff|mypy|flake8|pylint)\b|^(?:bun|npm|pnpm|yarn) (?:run )?(?:test|lint|typecheck|check)\b|^cargo (?:test|check|clippy)\b|^go (?:test|vet)\b|^python3? -m (?:pytest|mypy|unittest)\b/;
 
 type Strength = "strong" | "weak" | "none";
 
 function samePath(a: string | null, b: string | null): boolean {
   return a !== null && b !== null && pathKey(a) === pathKey(b);
+}
+
+/** True when `abs` is `rel` or ends with `/rel` (a relative path recorded in a command). */
+function pathEndsWith(abs: string | null, rel: string): boolean {
+  if (abs === null) return false;
+  const a = pathKey(abs);
+  const r = pathKey(rel.replace(/^["']|["']$/g, "")).replace(/^\.\//, "");
+  return r !== "" && r !== "." && (a === r || a.endsWith(`/${r}`));
+}
+
+/** A probe only looks (read-only, --help, --version): it cannot be the thing that fixed a failure. */
+export function isProbeCommand(command: string): boolean {
+  return isReadOnlyCommand(command) || HELP_INVOCATION.test(commandKey(command));
+}
+
+export function isCheckCommand(command: string): boolean {
+  const family = commandFamily(command);
+  if (CHECK_FAMILY.test(family)) return true;
+  return /^(?:(?:npx|bunx) )?prettier\b/.test(family) && /\s--check\b/.test(commandKey(command));
+}
+
+/** `python tools/info.py` and `python -E -P tools/info.py` run the same script. */
+function scriptIdentity(command: string): string | null {
+  const tokens = tokenize(splitTopLevel(commandKey(command))[0]?.text ?? "");
+  const prog = tokens[0] !== undefined ? programName(tokens[0]) : "";
+  const script = tokens.slice(1).find((t) => SCRIPT_FILE.test(t));
+  return prog === "" || script === undefined ? null : `${prog} ${pathKey(script).replace(/^\.\//, "")}`;
+}
+
+function heredocTarget(command: string): string | null {
+  return HEREDOC_TARGET.exec(command)?.[1] ?? null;
 }
 
 /** Jaccard similarity of word sets: a cheap "is this the same script, edited?" test. */
@@ -63,6 +100,10 @@ function shellEquivalence(fTarget: string, lTarget: string): Strength {
     if (!INLINE_SCRIPT.test(fTarget)) return "strong";
     return textSimilarity(fTarget, lTarget) >= SCRIPT_SIMILARITY ? "strong" : "none";
   }
+  const script = scriptIdentity(fTarget);
+  if (script !== null && script === scriptIdentity(lTarget)) return "strong";
+  // In a chain (a && b && c) we cannot know which link failed, so a sibling command proves nothing.
+  if (splitTopLevel(commandKey(fTarget)).length > 1) return "none";
   const family = commandFamily(fTarget);
   return meaningfulFamily(family) && family === commandFamily(lTarget) ? "weak" : "none";
 }
@@ -70,7 +111,15 @@ function shellEquivalence(fTarget: string, lTarget: string): Strength {
 function equivalence(failure: CallRow, later: CallRow): Strength {
   const fTarget = failure.target ?? "";
   const lTarget = later.target ?? "";
-  if (SHELL_TOOLS.has(failure.tool)) return SHELL_TOOLS.has(later.tool) ? shellEquivalence(fTarget, lTarget) : "none";
+  if (SHELL_TOOLS.has(failure.tool)) {
+    if (EDIT_TOOLS.has(later.tool)) {
+      const target = heredocTarget(fTarget);
+      return target !== null && pathEndsWith(later.target, target) ? "strong" : "none";
+    }
+    if (!SHELL_TOOLS.has(later.tool)) return "none";
+    if (isProbeCommand(lTarget) && !isProbeCommand(fTarget)) return "none";
+    return shellEquivalence(fTarget, lTarget);
+  }
   if (EDIT_TOOLS.has(failure.tool)) {
     if (!EDIT_TOOLS.has(later.tool)) return "none";
     return samePath(failure.target, later.target) ? "strong" : "none";
@@ -82,7 +131,7 @@ function equivalence(failure: CallRow, later: CallRow): Strength {
 function isAction(failure: CallRow, call: CallRow): boolean {
   if (call.status !== "ok") return false;
   if (EDIT_TOOLS.has(call.tool)) return true;
-  if (SHELL_TOOLS.has(call.tool)) return !isReadOnlyCommand(call.target ?? "");
+  if (SHELL_TOOLS.has(call.tool)) return !isProbeCommand(call.target ?? "") && !isCheckCommand(call.target ?? "");
   return call.tool === "Read" && FILE_TOOLS.has(failure.tool) && samePath(call.target, failure.target);
 }
 

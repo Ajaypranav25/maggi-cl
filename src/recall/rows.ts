@@ -25,12 +25,13 @@ export function getSession(db: Database, id: string): SessionRow | null {
   return db.query<SessionRow, [string]>("SELECT * FROM sessions WHERE id = ?").get(id) ?? null;
 }
 
-/** Resolve a full id or a unique prefix (≥ 4 chars). */
+/** Resolve a full id or a unique prefix (≥ 4 hex chars). No LIKE: `%` and `_` must not act as wildcards. */
 export function findSessionByPrefix(db: Database, prefix: string): SessionRow[] {
-  if (prefix.length < 4) return [];
+  if (!/^[0-9a-f-]{4,}$/i.test(prefix)) return [];
+  const p = prefix.toLowerCase();
   return db
-    .query<SessionRow, [string]>("SELECT * FROM sessions WHERE id LIKE ? || '%' ORDER BY last_ts DESC LIMIT 5")
-    .all(prefix.toLowerCase());
+    .query<SessionRow, [number, string]>("SELECT * FROM sessions WHERE substr(id, 1, ?) = ? ORDER BY last_ts DESC LIMIT 5")
+    .all(p.length, p);
 }
 
 export function sessionTitle(db: Database, id: string): string | null {

@@ -24,6 +24,30 @@ describe("digestError", () => {
     expect(d.headline.startsWith("UnicodeEncodeError:")).toBe(true);
     expect(d.signature).toBe("UnicodeEncodeError: '<q>' codec can't encode character '<q>' in position <n>");
   });
+  test("skips runner banners and passing tests; prettier warnings beat them", () => {
+    const text = [
+      "Exit code 1",
+      " RUN  v5.0.5 C:/gitrepos/app",
+      " ✓ src/core/recorder.test.ts > record > an error at the limit is an error 6ms",
+      " Tests  154 passed (154)",
+      "[warn] src/a.ts",
+      "[warn] Code style issues found in the above file. Run Prettier with --write to fix.",
+    ].join("\n");
+    expect(digestError(text).headline).toBe("[warn] src/a.ts");
+  });
+  test("an early failing test beats a later helper-script error", () => {
+    const text = [
+      " × queries of each kind, limits, and forks 12ms",
+      " Tests  1 failed | 2959 passed | 1 skipped (2961)",
+      "node:internal/fs/utils:351",
+      "Error: ENOENT: no such file or directory, open 'C:\\app\\coverage\\coverage-final.json'",
+    ].join("\n");
+    expect(digestError(text).headline).toBe("× queries of each kind, limits, and forks 12ms");
+  });
+  test("outside a traceback, the first strong error wins over a later exception", () => {
+    const text = ["Error: Invalid JSON (400)", "    at x (y.js:1:1)", "SyntaxError: Unexpected token u in JSON at position 0"].join("\n");
+    expect(digestError(text).headline).toBe("Error: Invalid JSON (400)");
+  });
   test("strips tool_use_error tags", () => {
     expect(digestError(NOT_READ).headline).toBe("File has not been read yet. Read it first before writing to it.");
   });
