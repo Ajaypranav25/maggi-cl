@@ -17,17 +17,22 @@ function readVersion(db: Database): number | null {
   }
 }
 
-function createSchema(db: Database): void {
-  db.transaction(() => {
-    for (const stmt of DDL) db.run(stmt);
-    db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', ?)", [String(SCHEMA_VERSION)]);
-  })();
+function rebuildTables(db: Database): void {
+  for (const table of ALL_TABLES) db.run(`DROP TABLE IF EXISTS ${table}`);
+  for (const stmt of DDL) db.run(stmt);
+  db.run("INSERT OR REPLACE INTO meta (key, value) VALUES ('schema_version', ?)", [String(SCHEMA_VERSION)]);
 }
 
-function dropAll(db: Database): void {
+/**
+ * Create or upgrade the schema exactly once when several engram processes open a
+ * fresh index at the same moment: the check is repeated under the write lock, so
+ * a process that lost the race never drops tables the winner is already filling.
+ */
+function ensureSchema(db: Database): void {
+  if (readVersion(db) === SCHEMA_VERSION) return;
   db.transaction(() => {
-    for (const table of ALL_TABLES) db.run(`DROP TABLE IF EXISTS ${table}`);
-  })();
+    if (readVersion(db) !== SCHEMA_VERSION) rebuildTables(db);
+  }).immediate();
 }
 
 /**
@@ -40,15 +45,11 @@ export function openDb(path: string): Database {
   db.run(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
   if (path !== ":memory:") db.run("PRAGMA journal_mode = WAL");
   db.run("PRAGMA synchronous = NORMAL");
-  if (readVersion(db) !== SCHEMA_VERSION) {
-    dropAll(db);
-    createSchema(db);
-  }
+  ensureSchema(db);
   return db;
 }
 
 /** Drop and recreate all tables (used by `engram index --rebuild`). */
 export function resetDb(db: Database): void {
-  dropAll(db);
-  createSchema(db);
+  db.transaction(() => rebuildTables(db)).immediate();
 }

@@ -1,0 +1,28 @@
+bun test v1.4.3 (c6da4a4d3)
+
+math.test.ts:
+1 | import { test, expect } from "bun:test";
+2 | function add(a: number, b: number): number { return a - b; }
+3 | test("adds numbers", () => { expect(add(2, 3)).toBe(5); });
+                                                   ^
+error: expect(received).toBe(expected)
+
+Expected: 5
+Received: -1
+
+      at <anonymous> (C:\work\demo\math.test.ts:3:48)
+(fail) adds numbers [11.03ms]
+1 | import { test, expect } from "bun:test";
+2 | function add(a: number, b: number): number { return a - b; }
+3 | test("adds numbers", () => { expect(add(2, 3)).toBe(5); });
+4 | test("adds zero", () => { expect(add(2, 0)).toBe(2); });
+5 | test("throws on parse", () => { JSON.parse("{bad json"); });
+                                         ^
+SyntaxError: JSON Parse error: Expected '}'
+      at <anonymous> (C:\work\demo\math.test.ts:5:38)
+(fail) throws on parse [1.29ms]
+
+ 1 pass
+ 2 fail
+ 2 expect() calls
+Ran 3 tests across 1 file. [31.00ms]

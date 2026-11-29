@@ -59,9 +59,10 @@ export function normPath(input: string, opts: NormOptions = {}): string {
   if (windows) {
     p = p.replace(/^\/cygdrive\/([a-zA-Z])(?=\/|$)/, (_m, d: string) => `${d.toUpperCase()}:`);
     p = p.replace(/^\/([a-zA-Z])(?=\/|$)/, (_m, d: string) => `${d.toUpperCase()}:`);
-    p = p.replace(/^([a-zA-Z]):/, (_m, d: string) => `${d.toUpperCase()}:`);
-    if (/^[A-Z]:$/.test(p)) p = `${p}/`;
+    if (/^[A-Za-z]:$/.test(p)) p = `${p}/`;
   }
+  // A drive letter marks a Windows path on any host (a Windows transcript read elsewhere).
+  p = p.replace(/^([a-z]):(?=\/|$)/, (_m, d: string) => `${d.toUpperCase()}:`);
   if (p.startsWith("~")) return p;
   if (!isAbsolutePath(p) && opts.base !== undefined && opts.base !== "") {
     return normPath(`${normPath(opts.base, { windows })}/${p}`, { windows });
@@ -69,10 +70,12 @@ export function normPath(input: string, opts: NormOptions = {}): string {
   return collapse(p);
 }
 
-/** Comparison key: normalized, lowercased on Windows. */
+const DRIVE_PATH = /^[A-Z]:(?:\/|$)/;
+
+/** Comparison key: normalized; case-insensitive on Windows and for drive-letter paths on any host. */
 export function pathKey(p: string, windows: boolean = IS_WINDOWS): string {
   const n = normPath(p, { windows });
-  return windows ? n.toLowerCase() : n;
+  return windows || DRIVE_PATH.test(n) ? n.toLowerCase() : n;
 }
 
 export function isUnder(child: string, parent: string, windows: boolean = IS_WINDOWS): boolean {

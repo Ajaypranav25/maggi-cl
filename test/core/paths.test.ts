@@ -49,9 +49,11 @@ describe("normPath", () => {
 });
 
 describe("pathKey / isUnder / parentOf / baseName", () => {
-  test("pathKey is case-insensitive on Windows only", () => {
+  test("pathKey is case-insensitive on Windows, and for drive-letter paths on any host", () => {
     expect(pathKey("C:\\Repo\\A", true)).toBe("c:/repo/a");
     expect(pathKey("/Repo/A", false)).toBe("/Repo/A");
+    expect(pathKey("c:\\app\\A.ts", false)).toBe(pathKey("C:/app/a.ts", false));
+    expect(normPath("c:\\app", { windows: false })).toBe("C:/app");
   });
   test("isUnder matches self, children, and roots but not prefixes", () => {
     expect(isUnder("C:/repo/src/a.ts", "c:\\REPO", true)).toBe(true);

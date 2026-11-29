@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { realpathSync } from "node:fs";
 import { parseArgs } from "../../src/core/args";
 import { UsageError } from "../../src/core/io";
 import { command as logCommand } from "../../src/commands/log";
@@ -72,7 +73,9 @@ describe("engram run", () => {
 
   test("--cwd runs in another directory", async () => {
     const { io: out } = await run(["--cwd", tmp.path, "--shell", "none", "--", BUN, "-e", "console.log(process.cwd())"]);
-    expect(out.stdout[1]?.replace(/\\/g, "/").toLowerCase()).toBe(tmp.path.replace(/\\/g, "/").toLowerCase());
+    // realpath on both sides: macOS temp dirs live under /var, a symlink to /private/var.
+    const canonical = (p: string): string => realpathSync.native(p).replace(/\\/g, "/").toLowerCase();
+    expect(canonical(out.stdout[1] ?? "")).toBe(canonical(tmp.path));
   });
 
   test("bad invocations throw UsageError", async () => {

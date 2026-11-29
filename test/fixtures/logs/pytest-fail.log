@@ -1,0 +1,37 @@
+============================= test session starts =============================
+platform win32 -- Python 3.13.1, pytest-8.3.4, pluggy-1.5.0
+rootdir: C:\work\shop
+configfile: pyproject.toml
+plugins: anyio-4.7.0, cov-6.0.0
+collected 14 items
+
+tests/test_cart.py ......F.                                              [ 57%]
+tests/test_pricing.py ..F...                                             [100%]
+
+================================== FAILURES ===================================
+___________________________ test_cart_total_with_tax __________________________
+
+    def test_cart_total_with_tax():
+        cart = Cart()
+        cart.add(Item("apple", price=Decimal("1.10")), qty=3)
+>       assert cart.total(tax=Decimal("0.08")) == Decimal("3.56")
+E       AssertionError: assert Decimal('3.5640') == Decimal('3.56')
+E        +  where Decimal('3.5640') = <bound method Cart.total of <shop.cart.Cart object at 0x0000021F>>(tax=Decimal('0.08'))
+
+tests\test_cart.py:41: AssertionError
+_____________________________ test_bulk_discount ______________________________
+
+    def test_bulk_discount():
+>       assert apply_discount(100, tier="gold") == 85
+E       KeyError: 'gold'
+
+tests\test_pricing.py:18:
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
+
+shop\pricing.py:9: in apply_discount
+    rate = TIERS[tier]
+E   KeyError: 'gold'
+=========================== short test summary info ===========================
+FAILED tests/test_cart.py::test_cart_total_with_tax - AssertionError: assert Decimal('3.5640') == Decimal('3.56')
+FAILED tests/test_pricing.py::test_bulk_discount - KeyError: 'gold'
+========================= 2 failed, 12 passed in 0.41s =========================

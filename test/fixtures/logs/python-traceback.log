@@ -1,0 +1,18 @@
+Traceback (most recent call last):
+  File "C:\work\demo\tb.py", line 6, in main
+    load('{"host": 1}')
+    ~~~~^^^^^^^^^^^^^^^
+  File "C:\work\demo\tb.py", line 3, in load
+    return json.loads(cfg)["port"]
+           ~~~~~~~~~~~~~~~^^^^^^^^
+KeyError: 'port'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\work\demo\tb.py", line 9, in <module>
+    main()
+    ~~~~^^
+  File "C:\work\demo\tb.py", line 8, in main
+    raise RuntimeError("config missing port") from e
+RuntimeError: config missing port

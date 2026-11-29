@@ -7,3 +7,6 @@ coverage/
 *.db-wal
 *.db-shm
 .DS_Store
+
+# Test fixtures are logs on purpose.
+!test/fixtures/**/*.log

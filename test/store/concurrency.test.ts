@@ -74,7 +74,7 @@ describe("concurrent indexing", () => {
     for (const r of results) {
       expect(r.err).not.toContain("UNIQUE constraint");
       expect(r.err).not.toContain("refresh failed");
-      expect(r.code).toBe(0);
+      expect({ code: r.code, err: r.code === 0 ? "" : r.err }).toEqual({ code: 0, err: "" });
     }
     expect(results[2]?.out).toContain("· 3 hits");
     const db = new Database(join(tmp.path, "home", "index.db"), { readonly: true });

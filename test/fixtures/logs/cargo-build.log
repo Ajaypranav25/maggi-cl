@@ -1,0 +1,45 @@
+    Updating crates.io index
+  Downloaded proc-macro2 v1.0.92
+  Downloaded unicode-ident v1.0.14
+  Downloaded quote v1.0.37
+  Downloaded syn v2.0.90
+  Downloaded serde v1.0.215
+  Downloaded serde_derive v1.0.215
+  Downloaded itoa v1.0.14
+  Downloaded ryu v1.0.18
+  Downloaded serde_json v1.0.133
+  Downloaded memchr v2.7.4
+  Downloaded 10 crates (1.6 MB) in 0.84s
+   Compiling proc-macro2 v1.0.92
+   Compiling unicode-ident v1.0.14
+   Compiling serde v1.0.215
+   Compiling memchr v2.7.4
+   Compiling itoa v1.0.14
+   Compiling ryu v1.0.18
+   Compiling quote v1.0.37
+   Compiling syn v2.0.90
+   Compiling serde_derive v1.0.215
+   Compiling serde_json v1.0.133
+   Compiling inventory v0.2.0 (C:\work\inventory)
+warning: unused variable: `count`
+  --> src/main.rs:12:9
+   |
+12 |     let count = items.len();
+   |         ^^^^^ help: if this is intentional, prefix it with an underscore: `_count`
+   |
+   = note: `#[warn(unused_variables)]` on by default
+
+error[E0382]: borrow of moved value: `items`
+  --> src/main.rs:15:20
+   |
+10 |     let items = load_items();
+   |         ----- move occurs because `items` has type `Vec<Item>`, which does not implement the `Copy` trait
+11 |     consume(items);
+   |             ----- value moved here
+...
+15 |     println!("{}", items.len());
+   |                    ^^^^^ value borrowed here after move
+
+For more information about this error, try `rustc --explain E0382`.
+warning: `inventory` (bin "inventory") generated 1 warning
+error: could not compile `inventory` (bin "inventory") due to 1 previous error; 1 warning emitted

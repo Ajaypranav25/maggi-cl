@@ -1,0 +1,22 @@
+[server] listening on http://localhost:3000
+[server] GET /api/orders 200 12ms
+[server] GET /api/orders/17 200 4ms
+C:\work\api\src\db\orders.js:58
+    const total = row.items.reduce((sum, i) => sum + i.price, 0);
+                            ^
+
+TypeError: Cannot read properties of undefined (reading 'reduce')
+    at mapOrder (C:\work\api\src\db\orders.js:58:29)
+    at Array.map (<anonymous>)
+    at listOrders (C:\work\api\src\db\orders.js:31:22)
+    at process.processTicksAndRejections (node:internal/process/task_queues:105:5)
+    at async Layer.handle [as handle_request] (C:\work\api\node_modules\express\lib\router\layer.js:95:5)
+    at async next (C:\work\api\node_modules\express\lib\router\route.js:149:13)
+    at async Route.dispatch (C:\work\api\node_modules\express\lib\router\route.js:119:3)
+    at async Layer.handle [as handle_request] (C:\work\api\node_modules\express\lib\router\layer.js:95:5)
+    at async C:\work\api\node_modules\express\lib\router\index.js:284:15
+    at async Function.process_params (C:\work\api\node_modules\express\lib\router\index.js:346:12)
+    at async next (C:\work\api\node_modules\express\lib\router\index.js:280:10)
+    at async C:\work\api\src\middleware\auth.js:22:5
+
+Node.js v22.12.0

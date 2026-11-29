@@ -1,0 +1,30 @@
+PASS src/utils/format.test.ts
+PASS src/utils/slug.test.ts
+FAIL src/api/client.test.ts
+  ● ApiClient › retries on 503
+
+    expect(received).toHaveBeenCalledTimes(expected)
+
+    Expected number of calls: 3
+    Received number of calls: 1
+
+      42 |     await client.get("/health");
+      43 |
+    > 44 |     expect(fetchMock).toHaveBeenCalledTimes(3);
+         |                       ^
+      45 |   });
+      46 | });
+
+      at Object.<anonymous> (src/api/client.test.ts:44:23)
+      at Promise.then.completed (node_modules/jest-circus/build/utils.js:298:28)
+      at new Promise (<anonymous>)
+      at callAsyncCircusFn (node_modules/jest-circus/build/utils.js:231:10)
+      at _callCircusTest (node_modules/jest-circus/build/run.js:316:40)
+
+PASS src/components/Button.test.tsx
+
+Test Suites: 1 failed, 3 passed, 4 total
+Tests:       1 failed, 27 passed, 28 total
+Snapshots:   0 total
+Time:        3.218 s
+Ran all test suites.
