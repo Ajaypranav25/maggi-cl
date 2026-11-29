@@ -32,8 +32,59 @@ The methodology is described in [What it saves](#what-it-saves-measured).
 
 ---
 
+## Get it: paste this into Claude Code
+
+Copy this prompt into a Claude Code session. Claude will check the requirements, read what it is
+about to run, build engram, install the executable and the skill, and verify the result.
+
+```text
+Install engram for me: https://github.com/Ajaypranav25/for_my_claude
+It is a local CLI plus a Claude Code skill: memory of my past Claude Code sessions (brief, fix,
+lessons, search) and token-budgeted command output and file outlines (run, log, outline).
+Everything stays on this machine.
+
+1. Check that Bun 1.2 or newer is installed (`bun --version`). If it is missing, stop and ask me
+   before installing it (official instructions: https://bun.sh).
+2. Clone the repository into a tools folder (for example ~/tools/for_my_claude). If it is
+   already cloned there, run `git pull` instead.
+3. Before running anything, read package.json and scripts/install.ts so you know exactly what
+   will run.
+4. In the clone, run `bun install`, then `bun run install-local`. This compiles a standalone
+   `engram` executable, copies it into a user bin directory that is on PATH, and installs the
+   skill into my Claude Code config directory (skills/engram/SKILL.md). If it reports that no
+   user bin directory is on PATH, re-run it with ENGRAM_BIN set to a directory that is on PATH,
+   or tell me which directory to add to PATH.
+5. Verify: run `engram --version`, then `engram index` (builds a local index from my existing
+   Claude Code transcripts; nothing is uploaded), then `engram stats`.
+6. If you keep a memory index such as MEMORY.md, add one line: "engram: `engram brief` when
+   entering a repo, `engram fix '<error>'` when something fails, `engram run -- <cmd>` for long
+   output, `engram outline <file>` before reading a large file".
+7. Tell me what was installed and where, and remind me to start a new session so the skill
+   is loaded.
+```
+
+**Update later** with:
+
+```text
+Update engram: in my clone of https://github.com/Ajaypranav25/for_my_claude run `git pull`,
+then `bun install` and `bun run install-local`, then show me `engram --version`.
+```
+
+**Uninstall** with:
+
+```text
+Uninstall engram: delete the engram executable (engram or engram.exe in my user bin directory)
+and the skills/engram folder in my Claude Code config directory, remove any engram line from
+my memory index, and ask me before deleting ~/.engram (the local index and run logs).
+```
+
+Prefer doing it by hand? See [Install](#install).
+
+---
+
 ## Contents
 
+- [Get it: paste this into Claude Code](#get-it-paste-this-into-claude-code)
 - [Why context is the budget](#why-context-is-the-budget)
 - [What it costs](#what-it-costs)
 - [What it saves (measured)](#what-it-saves-measured)
@@ -44,6 +95,7 @@ The methodology is described in [What it saves](#what-it-saves-measured).
 - [Limitations](#limitations)
 - [FAQ](#faq)
 - [Development](#development)
+- [License](#license)
 
 ---
 
@@ -538,3 +590,17 @@ bun run install-local    # rebuild the executable and reinstall it with the skil
 ```
 
 Layout, contracts, and the observed transcript format are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+## License
+
+engram is released under the [MIT License](LICENSE). Copyright (c) 2026 Ajaypranav25.
+
+| Part | License | What it means for you |
+|---|---|---|
+| engram's source code (this repository) | MIT | Use, modify, and share it; keep the copyright notice |
+| Runtime npm dependencies | none | engram has no runtime npm dependencies |
+| Bun runtime, embedded in the executable that `bun build --compile` produces | MIT, statically linking JavaScriptCore/WebKit (LGPL-2) and other libraries | Nothing extra to build or use it yourself. If you **redistribute a compiled binary**, include Bun's notices and follow LGPL-2, as described in [Bun's LICENSE.md](https://github.com/oven-sh/bun/blob/main/LICENSE.md) |
+| SQLite, via `bun:sqlite` (stores the index) | Public domain | Nothing required |
+| TypeScript, `@types/bun`, `bun-types` (development only, never shipped) | Apache-2.0, MIT, MIT | Apply only to developing engram |
+
+Details are in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
