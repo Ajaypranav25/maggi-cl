@@ -1,6 +1,6 @@
 {
   "name": "engram",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "An exocortex for coding agents: episodic memory mined from Claude Code transcripts, plus context-budgeted command output.",
   "type": "module",
   "private": true,

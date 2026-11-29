@@ -3,6 +3,19 @@
 All notable changes to engram. Versions follow [semantic versioning](https://semver.org/);
 before 1.0, a minor version may change command output.
 
+## 0.4.1 (2026-11-29)
+
+- Several engram processes opening a brand-new index at once could fail with "database is
+  locked": SQLite answers BUSY without waiting when switching a new database to WAL could
+  deadlock. engram now switches only a new index (WAL mode persists in the file) and retries
+  that step with backoff. Stress test, 8 to 10 processes per fresh index: 1 failure in 160
+  processes before, 0 in 600 after.
+- `install.ps1` no longer expands `%VARIABLES%` in your user PATH when it appends its
+  directory (it edits the raw registry value and keeps it `REG_EXPAND_SZ`). New option:
+  `ENGRAM_NO_PATH=1`.
+- A new `install` workflow installs each release on Linux (x64, arm64), macOS and Windows the
+  way the README describes, including the plugin launcher without Bun.
+
 ## 0.4.0 (2026-11-29)
 
 Distribution: engram now installs in one step, with or without Bun.

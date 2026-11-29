@@ -1,6 +1,6 @@
 {
   "name": "engram",
-  "version": "0.4.0",
+  "version": "0.4.1",
   "description": "Memory and context economy for coding agents: recall what fixed an error last time, digest long command output to a token budget, and outline big files before reading them. Built from your own Claude Code transcripts; everything stays local.",
   "author": {
     "name": "Ajaypranav25",

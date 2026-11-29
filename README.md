@@ -595,12 +595,15 @@ More detail, including the transcript format, lives in [docs/ARCHITECTURE.md](do
 
 ## How it was verified
 
-- **Tests:** 485 tests in 39 files: unit, integration, and end to end through real processes and
+- **Tests:** 490 tests in 40 files: unit, integration, and end to end through real processes and
   real shells (cmd.exe, PowerShell 5.1, Git Bash quoting round-trips). Line coverage is ~97%,
   with strict TypeScript.
 - **CI on Windows, macOS and Linux:** every push runs the typecheck, the full test suite, the
   standalone build, a smoke test of the executable and the plugin launcher, and shellcheck.
-  The first cross-platform run caught a schema-creation race and a path-case bug; both fixed.
+  The first cross-platform runs caught two races on a fresh index and a path-case bug; all
+  fixed, the open race with a stress test (1 failure in 160 processes before, 0 in 600 after).
+- **Installs:** after every release, a workflow installs it on Linux x64 and arm64, macOS and
+  Windows exactly as described in [Get it](#get-it), including the plugin launcher without Bun.
 - **Two independent reviews:** one adversarial (shell injection and quoting, concurrent indexers,
   budget-busting inputs, path traversal), one by using engram on real history and checking every
   "resolved" claim against the transcripts. All 22 evidenced findings were fixed with regression
@@ -660,7 +663,7 @@ has already cleaned up will be gone.
 ## Development
 
 ```sh
-bun test                 # 485 tests: unit, integration, real processes and shells
+bun test                 # 490 tests: unit, integration, real processes and shells
 bun test --coverage      # threshold: 80% lines/functions (bunfig.toml)
 bunx tsc --noEmit        # strict TypeScript
 bun run install-local    # rebuild the executable and reinstall it with the skill

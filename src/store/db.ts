@@ -7,6 +7,31 @@ export { Database };
 
 /** Generous: a concurrent engram may hold the write lock while it indexes one large transcript. */
 const BUSY_TIMEOUT_MS = 20_000;
+/** Budget for retrying when SQLite answers BUSY without waiting (see withBusyRetry). */
+const BUSY_RETRY_MS = 10_000;
+
+export function isBusyError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const code = (error as { code?: unknown }).code;
+  return (typeof code === "string" && code.startsWith("SQLITE_BUSY")) || /database is locked/i.test(error.message);
+}
+
+/**
+ * Run `fn`, retrying with jittered backoff while SQLite reports BUSY. The busy timeout
+ * does not cover every case: SQLite returns BUSY at once when waiting could deadlock,
+ * e.g. several processes switching a brand-new database to WAL at the same moment.
+ */
+export function withBusyRetry<T>(fn: () => T, budgetMs: number = BUSY_RETRY_MS, sleep: (ms: number) => void = Bun.sleepSync): T {
+  const deadline = Date.now() + budgetMs;
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return fn();
+    } catch (error: unknown) {
+      if (!isBusyError(error) || Date.now() >= deadline) throw error;
+      sleep(Math.min(20 * 2 ** attempt, 200) + Math.random() * 20);
+    }
+  }
+}
 
 function readVersion(db: Database): number | null {
   try {
@@ -42,10 +67,20 @@ function ensureSchema(db: Database): void {
 export function openDb(path: string): Database {
   if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
   const db = new Database(path, { create: true });
-  db.run(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
-  if (path !== ":memory:") db.run("PRAGMA journal_mode = WAL");
-  db.run("PRAGMA synchronous = NORMAL");
-  ensureSchema(db);
+  try {
+    db.run(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`);
+    withBusyRetry(() => {
+      // WAL persists in the file: only a brand-new index needs the exclusive switch.
+      if (path !== ":memory:" && db.query<{ journal_mode: string }, []>("PRAGMA journal_mode").get()?.journal_mode !== "wal") {
+        db.run("PRAGMA journal_mode = WAL");
+      }
+      db.run("PRAGMA synchronous = NORMAL");
+      ensureSchema(db);
+    });
+  } catch (error: unknown) {
+    db.close();
+    throw error;
+  }
   return db;
 }
 

@@ -336,3 +336,8 @@ One version string lives in `package.json`, `src/version.ts` and `.claude-plugin
 - **skills.sh**: `npx skills add Ajaypranav25/for_my_claude` copies `skills/engram/SKILL.md`; its
   "First use" section tells the agent to check `engram --version` and, with the user's consent,
   run an installer.
+- **Opening never fails on a lock SQLite refuses to wait for (0.4.1).** Switching a brand-new
+  database to WAL needs an exclusive lock, and when several processes race for it SQLite may
+  answer BUSY at once instead of invoking the busy handler (waiting could deadlock). `openDb`
+  therefore switches only when `PRAGMA journal_mode` is not already `wal` (WAL persists in the
+  file) and runs the open sequence under `withBusyRetry` (jittered backoff, 10 s budget).
