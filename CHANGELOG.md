@@ -3,6 +3,27 @@
 All notable changes to engram. Versions follow [semantic versioning](https://semver.org/);
 before 1.0, a minor version may change command output.
 
+## 0.4.2 (2026-11-30)
+
+The repository is now `Ajaypranav25/engram`; every install command uses the new name (the old
+URLs redirect). Installer and release hardening from a review of the 0.4 distribution code:
+
+- `install.ps1` no longer changes your PowerShell session. `irm | iex` runs in your own scope,
+  so its `$ErrorActionPreference = "Stop"` used to stay set afterwards (later commands in that
+  terminal stopped on non-fatal errors). Everything now runs inside one script block.
+- Both installers run the downloaded binary before replacing an existing one, so a binary that
+  cannot run on the machine (for example on Alpine/musl) no longer overwrites a working install.
+- `install.sh` runs its whole body from one function called on the last line, so a download cut
+  short while piped into `sh` executes nothing. On macOS and Linux the new binary is staged next
+  to the target and renamed into place, which replaces it atomically even while an older engram
+  is running.
+- The plugin launcher reports an unreadable version or a missing `HOME` clearly instead of
+  failing inside `set -u`.
+- Every GitHub Action in the workflows is pinned to a commit SHA, including `oven-sh/setup-bun`,
+  which runs in the jobs that build the release binaries.
+- The plugin manifest gains documentation, support and privacy links and an icon for Anthropic's
+  plugin directory; `claude plugin validate --strict` reports nothing.
+
 ## 0.4.1 (2026-11-29)
 
 - Several engram processes opening a brand-new index at once could fail with "database is

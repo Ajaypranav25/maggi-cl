@@ -1,6 +1,6 @@
 {
   "name": "engram",
-  "version": "0.4.1",
+  "version": "0.4.2",
   "description": "Memory and context economy for coding agents: recall what fixed an error last time, digest long command output to a token budget, and outline big files before reading them. Built from your own Claude Code transcripts; everything stays local.",
   "author": {
     "name": "Ajaypranav25",
@@ -10,6 +10,9 @@
   "repository": "https://github.com/Ajaypranav25/engram",
   "license": "MIT",
   "icon": "./.claude-plugin/icon.png",
+  "documentationUrl": "https://github.com/Ajaypranav25/engram#readme",
+  "supportUrl": "https://github.com/Ajaypranav25/engram/issues",
+  "privacyPolicyUrl": "https://github.com/Ajaypranav25/engram#privacy",
   "keywords": ["memory", "context-window", "tokens", "transcripts", "logs", "outline", "cli"],
   "network": {
     "hosts": ["github.com", "objects.githubusercontent.com", "release-assets.githubusercontent.com"]

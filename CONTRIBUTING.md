@@ -38,6 +38,9 @@ macOS and Linux for every push and pull request.
    (`test/release.test.ts` checks that they agree), and add a `## X.Y.Z (date)` section to
    `CHANGELOG.md`.
 2. Push to `main` and wait for CI.
-3. Tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`. The release workflow builds the
-   binaries for every platform and publishes them with checksums and license notices; the
-   changelog section becomes the release notes.
+3. Tag and push as soon as CI passes: `git tag vX.Y.Z && git push origin vX.Y.Z`. The release
+   workflow builds the binaries for every platform and publishes them with checksums and license
+   notices; the changelog section becomes the release notes. Until that release exists, plugin
+   users without Bun cannot download the binary for the version on `main`, so keep the gap short.
+4. After the release, the `install` workflow installs it on every platform as the README
+   describes; check that it passed.

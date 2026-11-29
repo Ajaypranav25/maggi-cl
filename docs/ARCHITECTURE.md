@@ -311,6 +311,11 @@ Validated on 955 real files (15.7k nodes, 0 crashes, ranges within files and par
   and `pathKey` compares `X:/…` paths case-insensitively regardless of the OS reading them, so a
   Windows transcript indexed on macOS or Linux still links `c:\app\a.ts` with `C:/app/a.ts`.
   POSIX paths stay case-sensitive.
+- **Opening never fails on a lock SQLite refuses to wait for (0.4.1).** Switching a brand-new
+  database to WAL needs an exclusive lock, and when several processes race for it SQLite may
+  answer BUSY at once instead of invoking the busy handler (waiting could deadlock). `openDb`
+  therefore switches only when `PRAGMA journal_mode` is not already `wal` (WAL persists in the
+  file) and runs the open sequence under `withBusyRetry` (jittered backoff, 10 s budget).
 
 ## Distribution (0.4)
 
@@ -336,8 +341,12 @@ One version string lives in `package.json`, `src/version.ts` and `.claude-plugin
 - **skills.sh**: `npx skills add Ajaypranav25/engram` copies `skills/engram/SKILL.md`; its
   "First use" section tells the agent to check `engram --version` and, with the user's consent,
   run an installer.
-- **Opening never fails on a lock SQLite refuses to wait for (0.4.1).** Switching a brand-new
-  database to WAL needs an exclusive lock, and when several processes race for it SQLite may
-  answer BUSY at once instead of invoking the busy handler (waiting could deadlock). `openDb`
-  therefore switches only when `PRAGMA journal_mode` is not already `wal` (WAL persists in the
-  file) and runs the open sequence under `withBusyRetry` (jittered backoff, 10 s budget).
+- **Installer invariants (0.4.2)**, kept by both scripts: verify the asset against `SHA256SUMS`;
+  run the new binary (`--version`) before touching an existing install; never leave the target
+  missing (POSIX: stage `.engram-new-<pid>` beside it and `rename` over it, which is atomic and
+  safe while an old engram runs; Windows: move a running `engram.exe` aside to `.old`, since it
+  cannot be overwritten). `install.sh` keeps its body in `main()`, called on the last line, so a
+  truncated `curl | sh` runs nothing; `install.ps1` keeps its body in one `& { }` block, so
+  `irm | iex` leaves no preferences, variables or functions in the caller's session. Workflow
+  actions are pinned to commit SHAs (the tag stays as a comment) because the build jobs produce
+  the shipped binaries.

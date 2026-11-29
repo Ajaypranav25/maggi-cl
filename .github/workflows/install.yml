@@ -23,7 +23,7 @@ jobs:
         os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
     runs-on: ${{ matrix.os }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: curl | sh, as in the README
         run: |
           curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh" \
@@ -44,7 +44,7 @@ jobs:
     name: install.ps1 and install.sh (windows-latest)
     runs-on: windows-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: irm | iex in Windows PowerShell, as in the README
         shell: powershell
         run: |

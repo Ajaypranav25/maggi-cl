@@ -8,17 +8,26 @@ set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd)
 version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$root/package.json" | head -n 1)
+if [ -z "$version" ]; then
+  echo "engram: cannot read the plugin version from $root/package.json" >&2
+  exit 1
+fi
 case "$(uname -s)" in
   # engram itself uses %USERPROFILE% on Windows; Git Bash's $HOME can differ from it.
-  MINGW* | MSYS* | CYGWIN*) exe=.exe home=$(cygpath -u "${USERPROFILE:-$HOME}" 2>/dev/null || echo "$HOME") ;;
-  *) exe='' home=$HOME ;;
+  MINGW* | MSYS* | CYGWIN*) exe=.exe home=$(cygpath -u "${USERPROFILE:-${HOME:-}}" 2>/dev/null || echo "${HOME:-}") ;;
+  *) exe='' home=${HOME:-} ;;
 esac
-cached="${ENGRAM_HOME:-$home/.engram}/bin/engram-$version$exe"
+cache="${ENGRAM_HOME:-$home/.engram}/bin"
+cached="$cache/engram-$version$exe"
 
 if [ -x "$cached" ]; then exec "$cached" "$@"; fi
 if command -v bun >/dev/null 2>&1; then exec bun "$root/src/cli.ts" "$@"; fi
 
-echo "engram: Bun not found; fetching the prebuilt engram $version once (about 45 MB)..." >&2
+if [ -z "${ENGRAM_HOME:-}" ] && [ -z "$home" ]; then
+  echo "engram: neither Bun nor HOME is available; install Bun (https://bun.sh) or set ENGRAM_HOME" >&2
+  exit 127
+fi
+echo "engram: Bun not found; fetching the prebuilt engram $version once (30-45 MB)..." >&2
 if ! sh "$root/install.sh" --version "$version" --to "$cached" --no-skill --quiet >&2; then
   echo "engram: download failed. Install Bun (https://bun.sh) or see" >&2
   echo "        https://github.com/Ajaypranav25/engram#install" >&2
