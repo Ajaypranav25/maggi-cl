@@ -49,7 +49,7 @@ if [ "$os" = windows ]; then
   asset=engram-windows-x64.zip exe=.exe
   home=$(cygpath -u "${USERPROFILE:-$HOME}" 2>/dev/null || echo "$HOME")
 else
-  asset=engram-$os-$arch.gz exe=
+  asset=engram-$os-$arch.gz exe=''
   home=$HOME
 fi
 

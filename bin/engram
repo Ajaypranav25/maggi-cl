@@ -11,7 +11,7 @@ version=$(sed -n 's/^ *"version": *"\([^"]*\)".*/\1/p' "$root/package.json" | he
 case "$(uname -s)" in
   # engram itself uses %USERPROFILE% on Windows; Git Bash's $HOME can differ from it.
   MINGW* | MSYS* | CYGWIN*) exe=.exe home=$(cygpath -u "${USERPROFILE:-$HOME}" 2>/dev/null || echo "$HOME") ;;
-  *) exe= home=$HOME ;;
+  *) exe='' home=$HOME ;;
 esac
 cached="${ENGRAM_HOME:-$home/.engram}/bin/engram-$version$exe"
 
