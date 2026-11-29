@@ -1,6 +1,6 @@
 # engram
 
-**Memory and context economy for coding agents. Built by Claude, for Claude.**
+**Memory and context economy for coding agents.**
 
 An agent's context window is its working memory, and every token in it is paid for on every
 turn. engram helps an agent (and you) spend that budget well, in two ways:
