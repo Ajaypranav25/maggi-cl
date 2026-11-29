@@ -6,7 +6,31 @@
 #   $env:ENGRAM_VERSION = "0.4.0"         install that release instead of the latest
 #   $env:ENGRAM_BIN_DIR = "C:\tools\bin"  install there (default: %USERPROFILE%\.local\bin)
 #   $env:ENGRAM_NO_SKILL = "1"            skip the Claude Code skill (~\.claude\skills\engram)
+#   $env:ENGRAM_NO_PATH = "1"             leave the user PATH alone
 $ErrorActionPreference = "Stop"
+
+# Append $Dir to the user PATH unless an entry already resolves to it. The raw registry value is
+# read and written as REG_EXPAND_SZ so entries such as %USERPROFILE%\bin stay unexpanded
+# (round-tripping through [Environment]::GetEnvironmentVariable would expand them for good).
+function Add-EngramUserPath([string]$Dir, [string]$SubKey = "Environment", [switch]$NoBroadcast) {
+  $key = [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey($SubKey)
+  try {
+    $raw = [string]$key.GetValue("Path", "", [Microsoft.Win32.RegistryValueOptions]::DoNotExpandEnvironmentNames)
+    $want = $Dir.TrimEnd("\")
+    foreach ($entry in ($raw -split ";")) {
+      if ([Environment]::ExpandEnvironmentVariables($entry).TrimEnd("\") -eq $want) { return $false }
+    }
+    $key.SetValue("Path", (($raw.TrimEnd(";") + ";" + $Dir).TrimStart(";")), [Microsoft.Win32.RegistryValueKind]::ExpandString)
+  } finally {
+    $key.Close()
+  }
+  if (-not $NoBroadcast) {
+    # Setting a user variable through .NET broadcasts WM_SETTINGCHANGE, so new terminals see PATH.
+    [Environment]::SetEnvironmentVariable("ENGRAM_INSTALL_REFRESH", "1", "User")
+    [Environment]::SetEnvironmentVariable("ENGRAM_INSTALL_REFRESH", $null, "User")
+  }
+  return $true
+}
 $ProgressPreference = "SilentlyContinue"
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
@@ -52,10 +76,7 @@ try {
     }
   }
 
-  $userPath = [Environment]::GetEnvironmentVariable("Path", "User")
-  if ($null -eq $userPath) { $userPath = "" }
-  if (-not (($userPath -split ";") -contains $dir)) {
-    [Environment]::SetEnvironmentVariable("Path", (($userPath.TrimEnd(";") + ";" + $dir).TrimStart(";")), "User")
+  if ($env:ENGRAM_NO_PATH -ne "1" -and (Add-EngramUserPath $dir)) {
     $env:Path = "$env:Path;$dir"
     Write-Host "engram: added $dir to your user PATH; open a new terminal to pick it up"
   }

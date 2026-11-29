@@ -1,0 +1,63 @@
+name: install
+
+# Install the latest release exactly the way users do, on every platform: after each
+# release, weekly (to catch broken links or assets), and on demand.
+on:
+  workflow_run:
+    workflows: [release]
+    types: [completed]
+  schedule:
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  posix:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    name: install.sh (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, ubuntu-24.04-arm, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: curl | sh, as in the README
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh" \
+            | CLAUDE_CONFIG_DIR="$RUNNER_TEMP/claude" sh -s -- --dir "$RUNNER_TEMP/bin"
+          "$RUNNER_TEMP/bin/engram" --version
+          "$RUNNER_TEMP/bin/engram" outline README.md --depth 1 --max 5
+          test -s "$RUNNER_TEMP/claude/skills/engram/SKILL.md"
+      - name: Plugin launcher with Bun hidden (downloads, verifies, caches)
+        run: |
+          PATH=$(printf '%s' "$PATH" | tr ':' '\n' | grep -vi bun | paste -s -d: -)
+          export PATH ENGRAM_HOME="$RUNNER_TEMP/home"
+          ./bin/engram --version
+          ./bin/engram --version
+          ls "$ENGRAM_HOME/bin"
+
+  windows:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    name: install.ps1 and install.sh (windows-latest)
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: irm | iex in Windows PowerShell, as in the README
+        shell: powershell
+        run: |
+          $env:ENGRAM_BIN_DIR = "$env:RUNNER_TEMP\bin"
+          $env:ENGRAM_NO_PATH = "1"
+          $env:CLAUDE_CONFIG_DIR = "$env:RUNNER_TEMP\claude"
+          irm "https://raw.githubusercontent.com/${{ github.repository }}/main/install.ps1" | iex
+          & "$env:RUNNER_TEMP\bin\engram.exe" --version
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          if (-not (Test-Path "$env:RUNNER_TEMP\claude\skills\engram\SKILL.md")) { exit 1 }
+      - name: curl | sh in Git Bash
+        shell: bash
+        run: |
+          curl -fsSL "https://raw.githubusercontent.com/${{ github.repository }}/main/install.sh" \
+            | sh -s -- --dir "$RUNNER_TEMP/bin2" --no-skill
+          "$RUNNER_TEMP/bin2/engram.exe" --version
