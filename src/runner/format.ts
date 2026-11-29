@@ -1,8 +1,9 @@
 /** Header and listing lines shared by `engram run` and `engram log`. */
-import { fmtCount, fmtDuration, oneLine, plural } from "../core/text";
+import { fmtCount, fmtDuration, fmtTokens, oneLine, plural, tokensForChars } from "../core/text";
 import type { RunRecord } from "./types";
 
 const LIST_COMMAND_WIDTH = 60;
+const SAVINGS_WIDTH = 16;
 
 function exitPart(rec: RunRecord): string {
   const mark = rec.exitCode === 0 ? "✓" : "✗";
@@ -10,13 +11,21 @@ function exitPart(rec: RunRecord): string {
 }
 
 /**
- * `[engram #12] exit 1 ✗ · 3.2s · 1,204 lines → 38 shown · engram log 12 --lines A:B | --grep PAT`
- * `shownLines` null (or equal to the total) means nothing was elided, so no follow-up hint.
+ * `[engram #12] exit 1 ✗ · 3.2s · 1,204 lines → 38 shown (~11.8k → ~640 tokens) · engram log 12 --lines A:B | --grep PAT`
+ * `shownLines` null (or equal to the total) means nothing was elided: no token line, no follow-up hint.
+ * `shownChars` is the size of the printed digest, so the reader sees what the run cost and what it saved.
  */
-export function runHeader(rec: RunRecord, shownLines: number | null): string {
+export function runHeader(rec: RunRecord, shownLines: number | null, shownChars?: number): string {
   const base = `[engram #${rec.id}] ${exitPart(rec)} · ${fmtDuration(rec.durationMs)} · ${plural(rec.lines, "line")}`;
   if (shownLines === null || shownLines >= rec.lines) return base;
-  return `${base} → ${fmtCount(shownLines)} shown · engram log ${rec.id} --lines A:B | --grep PAT`;
+  const tokens = shownChars === undefined ? "" : ` (~${fmtTokens(tokensForChars(rec.bytes))} → ~${fmtTokens(tokensForChars(shownChars))} tokens)`;
+  return `${base} → ${fmtCount(shownLines)} shown${tokens} · engram log ${rec.id} --lines A:B | --grep PAT`;
+}
+
+/** `~11.8k→640 tok`, or blank padding for runs logged before sizes were recorded. */
+function savings(rec: RunRecord): string {
+  if (rec.shownBytes === undefined) return "".padEnd(SAVINGS_WIDTH);
+  return `~${fmtTokens(tokensForChars(rec.bytes))}→${fmtTokens(tokensForChars(rec.shownBytes))} tok`.padEnd(SAVINGS_WIDTH);
 }
 
 /** Local `YYYY-MM-DD HH:MM` for an ISO timestamp. */
@@ -28,12 +37,28 @@ export function localStamp(iso: string): string {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
-/** `#12  exit 1  3.2s  2026-11-29 18:40  bun test  · C:/gitrepos/x` */
+/** `#12  exit 1    3.2s  ~11.8k→640 tok  2026-11-29 18:40  bun test  · C:/gitrepos/x` */
 export function listRow(rec: RunRecord, idWidth: number): string {
   const id = `#${rec.id}`.padEnd(idWidth + 1);
   const exit = `exit ${rec.exitCode}${rec.timedOut ? "t" : ""}`.padEnd(9);
   const dur = fmtDuration(rec.durationMs).padStart(6);
-  return `${id}  ${exit} ${dur}  ${localStamp(rec.startedAt)}  ${oneLine(rec.command, LIST_COMMAND_WIDTH)}  · ${rec.cwd}`;
+  return `${id}  ${exit} ${dur}  ${savings(rec)}  ${localStamp(rec.startedAt)}  ${oneLine(rec.command, LIST_COMMAND_WIDTH)}  · ${rec.cwd}`;
+}
+
+/** Totals over runs that recorded their printed size: what plain runs would have cost vs what engram showed. */
+export interface RunSavings {
+  readonly runs: number;
+  readonly rawTokens: number;
+  readonly shownTokens: number;
+}
+
+export function runSavings(records: readonly RunRecord[]): RunSavings {
+  const measured = records.filter((r) => r.shownBytes !== undefined);
+  return {
+    runs: measured.length,
+    rawTokens: measured.reduce((sum, r) => sum + tokensForChars(r.bytes), 0),
+    shownTokens: measured.reduce((sum, r) => sum + tokensForChars(r.shownBytes ?? 0), 0),
+  };
 }
 
 /** `[engram #12] bun test · exit 1 ✗ · 3.2s · 1,204 lines · 2026-11-29 18:40` */

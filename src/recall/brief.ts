@@ -88,8 +88,11 @@ function loadSessions(db: Database, o: BriefOptions): BriefSession[] {
     .map((r) => ({ id: r.id, title: r.title, calls: r.calls, errors: r.errors, firstTs: r.first_ts, lastTs: r.last_ts, current: r.id === o.currentSession }));
 }
 
+/** Throwaway scripts in temp dirs and scratchpads are not "how this project is built or tested". */
+const SCRATCH_REFERENCE = /[\\/](?:scratchpad|tmp|temp)[\\/]|AppData[\\/]Local[\\/]Temp/i;
+
 function isUsefulCommand(command: string): boolean {
-  if (isReadOnlyCommand(command)) return false;
+  if (isReadOnlyCommand(command) || SCRATCH_REFERENCE.test(command)) return false;
   const tokens = tokenize(commandKey(command));
   const prog = tokens[0] !== undefined ? programName(tokens[0]) : "";
   // git housekeeping is the same everywhere; `gh` stays (it tells you CI/PRs exist).

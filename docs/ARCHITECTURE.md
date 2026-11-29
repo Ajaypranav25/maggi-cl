@@ -287,6 +287,18 @@ Validated on 955 real files (15.7k nodes, 0 crashes, ranges within files and par
   refreshing (past fixes are already there; never build an index inside
   `run`), and print one line only for a resolved match with signature
   similarity ≥ 0.45. `ENGRAM_NO_DEJA=1` disables it.
+- **Token accounting (0.3).** `RunRecord.shownBytes` (optional, so older logs stay valid) is
+  written by `LogStore.annotate()` after distillation: the size of everything `engram run`
+  printed. Run headers show `(~raw → ~shown tokens)`, `log --list` a per-run column, and
+  `engram stats` the cumulative savings over the retained runs. Outline headers state the
+  full-read cost. One ratio everywhere: `core/text.tokensForChars` (chars ÷ 3.5).
+- **Long runs announce their log id.** `RunDeps.onStart` hands the id over before the command
+  starts; after 15 s (`ENGRAM_STILL_RUNNING_MS`) one line says where the output is, so a caller
+  that times out can recover it. Quick runs print nothing extra.
+- **Replays and maps are budgeted.** `sessions <id>` shows the first 2 and the last turns
+  (default 12, `--turns`) with a marker for the middle; `outline <dir>` lists 100 files by
+  default; an outline whose top level is a single wrapper (a document's `# Title`) counts depth
+  below it.
 - **Never drop rows for vanished transcripts.** Claude Code deletes old
   transcripts (`cleanupPeriodDays`); the index keeps them, so memory outlives
   the cleanup. Rows are only replaced when a file is truncated or rewritten.

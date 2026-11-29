@@ -7,7 +7,8 @@ import { outlineFile, renderOutline } from "../outline/index";
 
 const DEFAULT_DEPTH = 3;
 const DEFAULT_MAX = 150;
-const DEFAULT_MAX_FILES = 200;
+/** ~40 tokens per file row: 100 files ≈ 4k tokens. Narrow the path for a bigger tree. */
+const DEFAULT_MAX_FILES = 100;
 
 function kindOf(path: string): "file" | "dir" | null {
   try {

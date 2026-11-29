@@ -43,6 +43,8 @@ export interface LogStore {
   readonly dir: string;
   create(meta: RunMeta): LogHandle;
   finalize(handle: LogHandle, result: RunResultFields): RunRecord;
+  /** Record how much of the run was printed (known only after distillation). */
+  annotate(id: number, fields: { readonly shownBytes: number }): void;
   get(idOrLast: string | number): StoredRun | null;
   readLines(id: number): string[];
   list(limit: number): RunRecord[];
@@ -71,7 +73,7 @@ export function parseRecord(text: string, id: number): RunRecord | null {
   }
   if (typeof raw !== "object" || raw === null) return null;
   const r = raw as Record<string, unknown>;
-  return {
+  const record: RunRecord = {
     id,
     command: str(r.command, ""),
     cwd: str(r.cwd, ""),
@@ -83,6 +85,9 @@ export function parseRecord(text: string, id: number): RunRecord | null {
     bytes: num(r.bytes, 0),
     timedOut: r.timedOut === true,
   };
+  return typeof r.shownBytes === "number" && Number.isFinite(r.shownBytes) && r.shownBytes >= 0
+    ? { ...record, shownBytes: r.shownBytes }
+    : record;
 }
 
 class FileLogHandle implements LogHandle {
@@ -181,6 +186,11 @@ export function openLogStore(engramHomeDir: string): LogStore {
       writeFileSync(jsonPath(handle.id), JSON.stringify(record, null, 2));
       store.prune();
       return record;
+    },
+    annotate(id, fields) {
+      const prev = readRecord(id);
+      if (prev === null) return;
+      writeFileSync(jsonPath(id), JSON.stringify({ ...prev, shownBytes: Math.max(0, Math.round(fields.shownBytes)) }, null, 2));
     },
     get(idOrLast) {
       const key = String(idOrLast).trim().replace(/^#/, "");

@@ -3,7 +3,7 @@ import { activeProjects, buildBrief } from "../../src/recall/brief";
 import { findFixes, ftsOrQuery } from "../../src/recall/fix";
 import { findLessons, toolGroup } from "../../src/recall/lessons";
 import { findPrs, searchIndex, urlPhrase } from "../../src/recall/search";
-import { listSessions, replaySession } from "../../src/recall/sessions";
+import { listSessions, pickTurns, replaySession } from "../../src/recall/sessions";
 import { computeStats } from "../../src/recall/stats";
 import { findSessionByPrefix, getSession } from "../../src/recall/rows";
 import type { SessionRow } from "../../src/store/schema";
@@ -154,6 +154,15 @@ describe("sessions and stats", () => {
     expect(turn?.edited).toEqual([`${APP}/tsconfig.json`, `${APP}/src/a.ts`]);
     expect(turn?.reply?.text).toContain("moduleResolution");
     expect(turn?.toolCounts[0]).toEqual(["Bash", 3]);
+  });
+  test("pickTurns keeps the start and the most recent turns of a long session", () => {
+    const f = scenario();
+    const turn = replaySession(f.db, getSession(f.db, S1) as SessionRow).turns[0];
+    const turns = Array.from({ length: 30 }, () => turn).filter((t): t is NonNullable<typeof t> => t !== undefined);
+    const w = pickTurns(turns, 20);
+    expect([w.head.length, w.hidden.length, w.tail.length]).toEqual([2, 10, 18]);
+    expect(pickTurns(turns.slice(0, 5), 20).hidden).toHaveLength(0);
+    expect(pickTurns(turns, 1)).toMatchObject({ head: [], tail: [turn] });
   });
   test("findSessionByPrefix needs 4+ hex chars, matches prefixes, and has no wildcards", () => {
     const f = scenario();

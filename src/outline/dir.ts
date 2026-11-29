@@ -1,7 +1,7 @@
 /** Directory outlines: one line per source file with its size and top-level names (a repo map). */
 import { readdirSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
-import { fmtCount } from "../core/text";
+import { fmtCount, fmtTokens } from "../core/text";
 import { languageOf, outlineFile } from "./index";
 import type { OutlineNode } from "./types";
 
@@ -16,6 +16,7 @@ export interface DirOptions {
 export interface DirEntry {
   readonly path: string;
   readonly lines: number;
+  readonly tokens: number;
   readonly names: readonly string[];
 }
 
@@ -73,13 +74,14 @@ export function outlineDir(dir: string, opts: DirOptions): { readonly entries: r
     .sort();
   const entries = candidates.slice(0, opts.maxFiles).map((f) => {
     const o = outlineFile(f);
-    return { path: relative(dir, f).replace(/\\/g, "/"), lines: o.lines, names: summarize(o.nodes) };
+    return { path: relative(dir, f).replace(/\\/g, "/"), lines: o.lines, tokens: o.tokens, names: summarize(o.nodes) };
   });
   return { entries, skipped: Math.max(0, candidates.length - entries.length) };
 }
 
 export function renderDir(dir: string, result: { readonly entries: readonly DirEntry[]; readonly skipped: number }): string {
   const total = result.entries.reduce((sum, e) => sum + e.lines, 0);
+  const tokens = result.entries.reduce((sum, e) => sum + e.tokens, 0);
   const width = Math.max(4, ...result.entries.map((e) => e.path.length));
   const lineWidth = Math.max(...result.entries.map((e) => String(e.lines).length), 1);
   const rows = result.entries.map((e) => {
@@ -88,5 +90,5 @@ export function renderDir(dir: string, result: { readonly entries: readonly DirE
     return `  ${e.path.padEnd(width)}  ${String(e.lines).padStart(lineWidth)}  ${names}`;
   });
   const skipped = result.skipped > 0 ? `\n  … +${fmtCount(result.skipped)} more files (narrow the path or raise --max-files)` : "";
-  return `${dir} · ${fmtCount(result.entries.length)} files · ${fmtCount(total)} lines  (* = exported)\n${rows.join("\n")}${skipped}`;
+  return `${dir} · ${fmtCount(result.entries.length)} files · ${fmtCount(total)} lines · ~${fmtTokens(tokens)} tokens to read all  (* = exported)\n${rows.join("\n")}${skipped}`;
 }

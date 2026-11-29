@@ -6,6 +6,7 @@ import { distillLines } from "../distill/index";
 import { dejaVuLine, errorTextFromLines } from "../recall/deja";
 import { SPAWN_FAILED_EXIT } from "../runner/exec";
 import { runHeader } from "../runner/format";
+import { openLogStore } from "../runner/logstore";
 import { executeRun, type RunDeps } from "../runner/runner";
 import { isShellName } from "../runner/shell";
 import type { RunOptions, RunRecord } from "../runner/types";
@@ -16,6 +17,14 @@ function isDirectory(path: string): boolean {
   } catch {
     return false;
   }
+}
+
+const STILL_RUNNING_MS = 15_000;
+
+/** When the "still running" line appears (ENGRAM_STILL_RUNNING_MS overrides, mainly for tests). */
+function stillRunningMs(env: Readonly<Record<string, string | undefined>>): number {
+  const raw = Number(env.ENGRAM_STILL_RUNNING_MS);
+  return env.ENGRAM_STILL_RUNNING_MS !== undefined && Number.isFinite(raw) && raw >= 0 ? raw : STILL_RUNNING_MS;
 }
 
 /** After a real failure (not a timeout or a spawn error), point at a past fix if one is known. */
@@ -81,19 +90,39 @@ export const command: CommandModule = {
       full: flagBool(args, "full"),
       timeoutSec: checkedTimeout(flagNumber(args, "timeout")),
     };
-    const deps: RunDeps = { engramHome: engramHome(io.env), env: io.env, now: () => io.now() };
-    const outcome = await executeRun(opts, deps);
+    const notice = { timer: null as ReturnType<typeof setTimeout> | null };
+    const deps: RunDeps = {
+      engramHome: engramHome(io.env),
+      env: io.env,
+      now: () => io.now(),
+      onStart: (id) => {
+        // Only long runs say anything early: if the caller's own timeout kills us, the log id is already out.
+        const after = stillRunningMs(io.env);
+        notice.timer = setTimeout(() => {
+          io.out(`[engram #${id}] still running after ${Math.round(after / 1000)}s; if this call times out, all output so far is in: engram log ${id}`);
+        }, after);
+      },
+    };
+    let outcome: Awaited<ReturnType<typeof executeRun>>;
+    try {
+      outcome = await executeRun(opts, deps);
+    } finally {
+      if (notice.timer !== null) clearTimeout(notice.timer);
+    }
     if (outcome.spawnError !== null) io.err(`engram run: could not start the command: ${outcome.spawnError}`);
+    const printed: string[] = [];
     if (opts.full) {
-      io.out(runHeader(outcome.record, null));
-      if (outcome.lines.length > 0) io.out(outcome.lines.join("\n"));
+      printed.push(runHeader(outcome.record, null));
+      if (outcome.lines.length > 0) printed.push(outcome.lines.join("\n"));
     } else {
       const result = distillLines(outcome.lines, { budgetTokens: opts.budgetTokens });
-      io.out(runHeader(outcome.record, result.stats.passthrough ? null : result.stats.shownLines));
-      if (result.text !== "") io.out(result.text);
+      printed.push(runHeader(outcome.record, result.stats.passthrough ? null : result.stats.shownLines, result.text.length));
+      if (result.text !== "") printed.push(result.text);
     }
     const deja = failureDejaVu(io, cwd, outcome.record, outcome.lines);
-    if (deja !== null) io.out(deja);
+    if (deja !== null) printed.push(deja);
+    for (const part of printed) io.out(part);
+    openLogStore(deps.engramHome).annotate(outcome.record.id, { shownBytes: Buffer.byteLength(printed.join("\n")) });
     return outcome.record.exitCode;
   },
 };

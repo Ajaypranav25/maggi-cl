@@ -46,7 +46,7 @@ describe("engram run", () => {
     const script = "for (let i = 0; i < 3000; i++) console.log('Downloading pkg-' + i + ' (' + i + ' kB)'); console.error('Error: disk full'); process.exit(1)";
     const { code, io: out } = await run(["--budget", "300", "--shell", "none", "--", BUN, "-e", script]);
     expect(code).toBe(1);
-    expect(out.stdout[0]).toMatch(/3,001 lines → \d+ shown · engram log 1 --lines A:B \| --grep PAT$/);
+    expect(out.stdout[0]).toMatch(/3,001 lines → \d+ shown \(~[\d.]+k? → ~[\d.]+k? tokens\) · engram log 1 --lines A:B \| --grep PAT$/);
     expect(out.stdout[1]).toContain("Error: disk full");
     expect(out.stdout[1]).toContain('× "Downloading pkg-<*> (<*> kB)"');
   });

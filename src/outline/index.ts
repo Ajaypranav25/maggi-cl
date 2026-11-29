@@ -1,6 +1,6 @@
 /** Outline dispatch by file type, plus budgeted rendering for an agent reader. */
 import { readFileSync } from "node:fs";
-import { fmtCount } from "../core/text";
+import { estimateTokens, fmtCount, fmtTokens } from "../core/text";
 import { outlineClike } from "./clike";
 import { outlineCss } from "./css";
 import { outlineJson, outlineYaml } from "./data";
@@ -73,7 +73,7 @@ export function outlineFile(path: string): FileOutline {
   const language = languageOf(path);
   const lines = source === "" ? 0 : source.split("\n").length - (source.endsWith("\n") ? 1 : 0);
   const nodes = language === null ? [] : outlineSource(source, language, extensionOf(path));
-  return { path, language, lines, nodes: clamp(nodes, lines) };
+  return { path, language, lines, tokens: estimateTokens(source), nodes: clamp(nodes, lines) };
 }
 
 /** What a node looks like in the outline. */
@@ -133,11 +133,13 @@ export interface RenderOptions {
 }
 
 export function renderOutline(o: FileOutline, opts: RenderOptions): string {
-  const header = `${o.path} · ${fmtCount(o.lines)} lines · ${o.language ?? "unknown type"}`;
+  const header = `${o.path} · ${fmtCount(o.lines)} lines · ~${fmtTokens(o.tokens)} tokens to read in full · ${o.language ?? "unknown type"}`;
   if (o.language === null) return `${header} (no outliner for this file type)`;
   if (o.nodes.length === 0) return `${header} (no structure found)`;
   const width = String(o.lines).length;
-  const rows = fitRows(o.nodes, opts.maxDepth, opts.maxRows).map(({ level, node: n }) => {
+  // A lone root (a document's single `# Title`, a file's only class) is a wrapper: count depth below it.
+  const loneRoot = o.nodes.length === 1 && (o.nodes[0]?.children.length ?? 0) > 0;
+  const rows = fitRows(o.nodes, opts.maxDepth + (loneRoot ? 1 : 0), opts.maxRows).map(({ level, node: n }) => {
     const range = n.kind === TRUNCATED_KIND ? "".padEnd(width * 2 + 1) : `${String(n.start).padStart(width)}–${String(n.end).padEnd(width)}`;
     return `  ${range}  ${"  ".repeat(level)}${label(n)}`;
   });

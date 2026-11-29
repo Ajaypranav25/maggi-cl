@@ -41,6 +41,18 @@ export function fmtCount(n: number): string {
   return n.toLocaleString("en-US");
 }
 
+/** Compact token count: `640`, `7.9k`, `1.2M`. */
+export function fmtTokens(n: number): string {
+  if (n < 1000) return String(Math.round(n));
+  if (n < 1_000_000) return `${(n / 1000).toFixed(1)}k`;
+  return `${(n / 1_000_000).toFixed(1)}M`;
+}
+
+/** Estimated tokens for a byte or character count (same ratio as estimateTokens). */
+export function tokensForChars(chars: number): number {
+  return Math.ceil(chars / CHARS_PER_TOKEN);
+}
+
 export function plural(n: number, word: string, pluralWord: string = `${word}s`): string {
   return `${fmtCount(n)} ${n === 1 ? word : pluralWord}`;
 }

@@ -1,13 +1,232 @@
 # engram
 
-**An exocortex for coding agents — built by Claude, for Claude.**
+**Memory and context economy for coding agents. Built by Claude, for Claude.**
 
-Every Claude Code session starts with amnesia. The agent that fixed a gnarly `TS2307` in this
-repo last Tuesday is gone; the next one rediscovers the fix from scratch. Meanwhile every one of
-those sessions was recorded, in full, in `~/.claude/projects/**/*.jsonl` — and nobody reads it.
+An agent's context window is its working memory, and every token in it is paid for on every
+turn. engram helps an agent (and you) spend that budget well, in two ways:
 
-engram reads it. It turns an agent's own transcripts into a local, searchable memory, and pairs
-that with a command runner that respects the agent's scarcest resource: context.
+- **Memory.** It turns the agent's own Claude Code transcripts into a local, searchable index. A
+  new session can then ask *what happened in this repo before*, *what fixed this error last
+  time*, and *which mistakes do I keep making*, without re-reading history and without
+  repeating it.
+- **Context economy.** It runs commands and prints only what matters within a token budget,
+  keeping the full output on disk. It also outlines files with exact line ranges, so the agent
+  reads the 40 lines it needs instead of the 1,400 it doesn't.
+
+Everything is local. engram reads transcripts that Claude Code already wrote, writes only under
+`~/.engram`, and makes no network calls.
+
+### At a glance (measured on the author's machine)
+
+| | Without engram | With engram |
+|---|---|---|
+| Re-entering a large project | ~78k tokens (README + architecture doc + recent git history) | **~1.0k** (`engram brief`) |
+| Six real commands (tests, git history, deps, a failing build…) | ~178.5k tokens of output | **~6.0k** printed (97% kept out of context) |
+| Finding your way in a 1,983-line design doc | ~58.6k tokens to read it | **~200** for its section map |
+| A 1,382-line single-file website with inline data | ~158.8k tokens | **~224** |
+| Cost of having engram installed but unused | — | **~281 tokens per session** |
+| "Have I solved this error before?" | rediscover it by trial and error | **~190 tokens** (`engram fix -n 1`) |
+
+All numbers are estimates at 3.5 characters per token (engram's own conservative estimator).
+The methodology is described in [What it saves](#what-it-saves-measured).
+
+---
+
+## Contents
+
+- [Why context is the budget](#why-context-is-the-budget)
+- [What it costs](#what-it-costs)
+- [What it saves (measured)](#what-it-saves-measured)
+- [Install](#install)
+- [Commands](#commands)
+- [How it works](#how-it-works)
+- [How it was verified](#how-it-was-verified)
+- [Limitations](#limitations)
+- [FAQ](#faq)
+- [Development](#development)
+
+---
+
+## Why context is the budget
+
+Every turn, the model re-reads the entire conversation: instructions, every file it read,
+and every command output. Prompt caching makes those re-reads cheaper, but it does not make
+them free or small:
+
+- **The window fills.** A long session eventually hits the limit and is *compacted*, a lossy
+  summary in which exact paths, decisions, and error texts get blurred.
+- **Attention dilutes.** Stale material (yesterday's build log, a file read three hours ago)
+  competes with what matters now.
+- **Usage limits count it.** Big contexts burn through rate limits and plan caps faster.
+
+That is why `/clear` is good advice: it drops everything. The cost of clearing is continuity,
+because the next session starts blank.
+
+### Where tokens leak in agentic coding
+
+engram's features come from profiling ~70k transcript records on the author's machine (38
+sessions, 10,828 tool calls), not from guesses:
+
+| Leak | Evidence from real transcripts | engram's answer |
+|---|---|---|
+| **Re-orientation.** Every session rediscovers the repo. | Most sessions start in the home dir; the agent reads READMEs, package.json and git logs again. | `brief`: the previous session's last ask and reply, the commands that worked, recurring failures, hot files |
+| **Verbose command output** | Test suites and builds print thousands of lines. Above ~30 KB Claude Code keeps only a **2 KB preview**, often the wrong 2 KB for a failing build. | `run`: errors with context, summaries, head/tail, repetitive noise collapsed into one line; the full log stays on disk |
+| **Whole-file reads** | **513 of 1,038** file reads were partial (offset/limit), plus **2,166** `sed -n` / `grep -n` calls just to find line ranges | `outline`: the file's structure with exact line ranges, up front |
+| **Repeated mistakes** | "File has not been read yet" **66×** in 6 sessions; bash `unexpected EOF while looking for matching '` **26×** | `lessons`, `fix`, and an unprompted "seen before" line when a run fails |
+
+### The rule engram follows: pull, never push
+
+Nothing enters the context unless the agent asks for it. There is no session-start hook and no
+automatic injection. Every command is budgeted, and anything left out is one command away with
+exact line numbers (`engram log 12 --lines 400:460`). So engram works *with* `/clear`: clear
+freely, then pull back ~1k tokens of continuity instead of carrying 100k tokens of old
+conversation.
+
+---
+
+## What it costs
+
+### Fixed overhead per session (even if you never call it)
+
+| Item | Tokens | Why it is there |
+|---|---|---|
+| Skill description in the skill list | ~238 | So the agent knows when engram applies |
+| One line in `MEMORY.md` | ~43 | So the agent knows engram exists |
+| **Total** | **~281** | |
+
+### Per call (typical output sizes, measured)
+
+| Command | Typical output | Notes |
+|---|---|---|
+| `engram brief` (large project, 5k tool calls of history) | ~1.0k | open thread, sessions, commands, failures, hot files, PRs |
+| `engram brief` (small project) | ~430 | |
+| `engram brief` from the home dir | ~530 | a landscape of recent projects and sessions |
+| `engram fix "<error>" -n 1` | ~190 | the best past match and its fix |
+| `engram fix "<error>"` (default, 4 matches) | ~810 | |
+| `engram lessons` (top 12) | ~1.0k | worth it at the start of a long task |
+| `engram search <query>` (15 hits) | ~600 | |
+| `engram sessions` (list of 15) | ~410 | |
+| `engram sessions <id>` (a 45-turn session) | ~1.6k | first 2 and last 10 turns; `--turns N` for more |
+| `engram stats` | ~550 | |
+| `engram run` on output that fits the budget | output **+12 tokens** | the header is overhead on tiny outputs |
+| `engram outline <file>` | 50–1,500 | the header states the cost of reading the file in full |
+| `engram outline <dir>` | ~40 per file (~3.8k for 100) | narrow the path for big trees |
+
+### When *not* to use it
+
+- **Tiny commands** (`git status`, `ls`, `bun --version`): `engram run` adds a ~12-token header
+  and saves nothing.
+- **`brief` mid-session** on a repo already in context: ~1k tokens of things you already know.
+- **Small files** (under ~150 lines): just Read them. The outline header tells you the full-read
+  cost, so the decision takes one glance.
+- **Key-value files** like `package.json`: the outline saves little (868 → 599 tokens).
+
+---
+
+## What it saves (measured)
+
+### Command output: `engram run`
+
+Real commands on a real TypeScript monorepo (plus one synthetic failing build). "Raw" is what a
+plain run would have put into context. "Printed" is everything engram printed, including its
+header.
+
+| Command | Output | Raw | Printed | Kept out |
+|---|---|---|---|---|
+| `npx vitest run src/core --reporter=verbose` | 1,877 lines | ~56.9k | ~2.3k | **96%** |
+| `git log --stat -300` | large | ~78.9k | ~2.2k | **97%** |
+| `npm ls --all` | 526 lines | ~5.6k | ~1.1k | **80%** |
+| failing build (synthetic: progress noise + a TypeError) | 3,010 lines | ~37.1k | ~246 | **99%** |
+| `npx tsc --noEmit` (clean) | 0 lines | 0 | 12 | header only |
+| `bun test` (small, green) | 6 lines | ~31 | ~43 | −12 (overhead) |
+| **Total (6 runs)** | | **~178.5k** | **~6.0k** | **97%** |
+
+What survives the distillation: every error with its block context (stack frames from
+`node_modules`/`site-packages` folded), test and build summaries, the first and last lines, and
+one line per repetitive template (`⋯ 2,395× "transforming (<*>) <*>"`). Gap markers name the
+exact line ranges that were left out, so nothing is lost: `engram log <id> --lines A:B`.
+
+### Reading files: `engram outline`
+
+| File | Lines | Read in full | Outline (default) | Outline `--depth 1` |
+|---|---|---|---|---|
+| single-file website, inline data | 1,382 | ~158.8k | ~224 | ~224 |
+| design doc (Markdown) | 1,983 | ~58.6k | ~1.1k | ~200 |
+| README (Markdown) | 624 | ~13.1k | ~150 | ~120 |
+| TypeScript test file | 743 | ~9.1k | ~1.5k | ~130 |
+| TypeScript module | 682 | ~7.2k | ~470 | ~420 |
+| stylesheet | 1,049 | ~5.3k | ~1.3k | ~1.2k |
+| Python build script | 256 | ~4.0k | ~140 | ~140 |
+| CI workflow (YAML) | 211 | ~1.9k | ~140 | ~60 |
+| `package.json` | 100 | ~870 | ~600 | ~120 |
+
+The outline is the first step. The second is a Read of only the part you need
+(`offset=start, limit=end-start+1`). Because that is a real Read, the file is then registered as
+read, and the next Edit works. That is why `outline` deliberately never prints code itself.
+
+### Re-orientation: `engram brief`
+
+For a large project, an agent getting its bearings might read the README (~13.1k), the
+architecture doc (~58.6k), `package.json` (~0.9k) and `git log --stat -20` (~5.5k): about
+**78k tokens**. `engram brief` is **~1.0k**. More importantly, it contains what none of those
+files have: what you asked last time and what the agent answered, which build/test commands
+actually worked (with ✓/✗ counts), which failures keep recurring, and which files changed most.
+
+### Mistakes not repeated: `fix`, `lessons`, déjà vu
+
+These savings are counterfactual, so they are not in the tables. A past fix costs ~190 tokens to
+look up. Rediscovering it costs a trial-and-error loop in which every failed attempt puts its
+full error output into context. When `engram run` fails with an error that was solved before,
+one line appears unprompted:
+
+```
+[engram] seen before 2026-11-10 in app: fixed via Edit tsconfig.json: "moduleResolution": "[node → bundler]", → engram fix --log 7
+```
+
+### Check it on your own machine
+
+- `engram stats` ends with your cumulative savings, e.g.
+  `engram run: 6 measured runs · ~178.5k tokens of output → ~6.0k shown (97% kept out of context)`.
+- `engram log --list` shows raw → printed tokens for every run.
+- Every `engram run` header shows the same for that run, and every `engram outline` header shows
+  the full-read cost of the file.
+
+**Methodology.** Tokens are estimated as characters ÷ 3.5, the same conservative ratio engram
+uses for its budgets. Exact counts depend on the tokenizer and the content, but the savings
+*ratios* do not depend on the ratio chosen. Measured on Windows 11 with Bun 1.4 against the
+author's own repositories and 630 MB of transcripts.
+
+---
+
+## Install
+
+Requires [Bun](https://bun.sh) ≥ 1.2 to build. The result is a standalone executable.
+
+```sh
+git clone https://github.com/Ajaypranav25/for_my_claude && cd for_my_claude
+bun install            # dev dependencies only (typescript, @types/bun)
+bun run install-local  # compile → copy engram(.exe) to a user bin dir on PATH → install the Claude Code skill
+engram brief           # the first memory command builds the index (a few seconds); later ones refresh in ~10 ms
+```
+
+`install-local` copies the executable into the first of `$HOME/.local/bin`, `$HOME/bin`, or
+`~/.bun/bin` that is on your PATH (override with `ENGRAM_BIN`). It also copies
+`skills/engram/SKILL.md` into `<claude config dir>/skills/engram/`, so Claude Code knows when to
+reach for engram. Optionally, add one line to your `MEMORY.md` pointing at it.
+
+**Uninstall:** delete the executable, the `skills/engram` folder, and `~/.engram`. Nothing else
+is touched.
+
+| Environment variable | Meaning |
+|---|---|
+| `ENGRAM_HOME` | where the index and run logs live (default `~/.engram`) |
+| `CLAUDE_CONFIG_DIR` | where Claude Code keeps transcripts (default `~/.claude`) |
+| `ENGRAM_NO_DEJA=1` | turn off the "seen before" line on failing runs |
+| `ENGRAM_BIN` | install target for `install-local` |
+
+---
+
+## Commands
 
 ```
 memory — mined from your past Claude Code sessions:
@@ -16,69 +235,25 @@ memory — mined from your past Claude Code sessions:
   lessons   recurring failure patterns across sessions, with the usual recovery and a hint
   search    full-text search over past prompts, replies, commands, errors and edits
   sessions  list past sessions, or replay one turn by turn
-  stats     usage overview: tools, error rates, projects, busiest days, cost
+  stats     usage overview: tools, error rates, projects, busiest days, cost, token savings
 
 context economy — command output and file reading:
   run       run a command; print a token-budgeted distillation; keep the full log
   log       inspect saved run logs: grep, line ranges, error blocks, re-distill
   distill   distill text from stdin or a file down to a token budget
   outline   structure of a file (or a directory map) with exact line ranges, to Read only what you need
+
+admin:
+  index     update the transcript index (memory commands do this automatically)
 ```
 
-## What it looks like
+Every command has `engram help <command>`. Memory commands accept `--days N`, `--json`, and
+`--stale` (skip the index refresh).
 
-A failing build with 3,010 lines of output, as the agent sees it:
+### `engram brief [name-or-path]`: re-enter a project
 
-```
-$ engram run -- npm run build
-[engram #1] exit 1 ✗ · 4.3s · 3,010 lines → 15 shown · engram log 1 --lines A:B | --grep PAT
-> app@1.0.0 build
-> vite build
-transforming (1) src/components/Widget1.tsx
-⋯ [lines 6–2402 · 2,397× "transforming (<*>) <*>"]
-warning: "useMemo" is imported from external module "react" but never used in src/hooks/useThing.ts
-⋯ [lines 2404–2998 · 595× "rendering chunks (<*>)..."]
-error during build:
-TypeError: Cannot read properties of undefined (reading 'map')
-    at buildRoutes (C:/code/app/src/router/routes.ts:42:17)
-    … 3 library frames
-✗ Build failed in 4.21s
-```
-
-The agent's own recurring mistakes, mined from every failed tool call on this machine:
-
-```
-$ engram lessons
-engram lessons · all projects · 286 failed tool calls in 19 sessions · 2026-09-20 → 2026-11-29
-28 recurring patterns; top 3:
-
- 1. 66× Edit/Write · File has not been read yet. Read it first before writing to it.
-    6 sessions · last today · recovered 6 of 6 sampled · usual: Read same file → retry (6/6)
-    → Read the file in this context before Edit/Write — also after compaction or after creating it via Bash.
- 2. 26× shell · /usr/bin/bash: -c: line 48: unexpected EOF while looking for matching `''
-    6 sessions · last today · recovered 1 of 6 sampled · usual: no recovery in view (5/6)
-    → Unbalanced quote in a shell command — usually an apostrophe inside a single-quoted script …
- 3. 10× Edit/Write · File has been modified since read, either by the user or by a linter. …
-    4 sessions · last today · recovered 6 of 6 sampled · usual: Read same file → retry (6/6)
-    → Re-Read before editing: a formatter, linter, or the user changed it.
-```
-
-"I've seen this before":
-
-```
-$ engram fix "error TS2307: Cannot find module './lexer.js'"
-engram fix · error TS2307: Cannot find module './lexer.js'
-1 best of 2 similar past failures
-
-1. ✓ resolved · 100% match · 2026-11-10 · app · 11111111 "Set up app build"
-   $ bun run build → exit 2
-   src/main.ts(3,20): error TS2307: Cannot find module './lexer.js' or its corresponding type declarations.
-   succeeded 2 calls later: $ bun run build
-   changes in between:
-     Edit tsconfig.json: "moduleResolution": "[node → bundler]",
-```
-
-Returning to a repo (names changed):
+Run it first when you come back to a repo. From the home directory it shows the landscape of
+recent projects instead. Names match by fragment; if several projects match, it says so.
 
 ```
 $ engram brief orbit
@@ -97,120 +272,269 @@ commands that worked here:
 hot files: src/scenes/geometry.ts ×4 · src/scenes/liquidGlass.ts ×3 · src/styles.css ×3
 ```
 
-Reading only the part of a file you need (a 743-line test file: ~7,950 tokens to read, ~1,270 as an outline):
+### `engram fix "<error>"`: have I solved this before?
+
+Paste the most specific error line, pipe a command's output in (`cmd 2>&1 | engram fix`), or use
+`--log last` after a failed `engram run`. Results are ranked by how closely the past failure
+matches (shown as a percentage), with failures from the current repo ranked higher. The live
+session is excluded.
 
 ```
-$ engram outline src/studio/state/store.test.ts --depth 1
-src/studio/state/store.test.ts · 743 lines · ts
-    1–19   imports (11)
-   21–38   const EXAMPLES
-   40–49   function setup(options)
-   51–86   describe "initial state"
-   88–203  describe "running"
-  205–359  describe "navigation"
-  361–535  describe "keeping the user's own program"
-  537–658  describe "review regressions"
+$ engram fix "error TS2307: Cannot find module './lexer.js'"
+engram fix · error TS2307: Cannot find module './lexer.js'
+1 best of 2 similar past failures
+
+1. ✓ resolved · 100% match · 2026-11-10 · app · 11111111 "Set up app build"
+   $ bun run build → exit 2
+   src/main.ts(3,20): error TS2307: Cannot find module './lexer.js' or its corresponding type declarations.
+   succeeded 2 calls later: $ bun run build
+   changes in between:
+     Edit tsconfig.json: "moduleResolution": "[node → bundler]",
 ```
 
-And when a run fails with an error that was solved before, engram says so unprompted:
+- `✓ resolved`: the same action later succeeded, and *changes in between* are the likely fix.
+- `~ a similar command later succeeded`: a related command worked instead.
+- `✗ unresolved`: *what came next* lists the following changes, which often still contain the
+  answer.
+
+engram only claims "resolved" when the same action succeeded. Read-only probes such as `--help`
+never count, and neither do sibling commands in a failed `a && b && c` chain.
+
+### `engram lessons`: mistakes I keep making
+
+Every failed tool call is clustered by its normalized error. Patterns seen in more sessions rank
+first. Harness conditions (classifier outages, usage limits) are excluded unless you pass
+`--all`.
 
 ```
-[engram] seen before 2026-11-10 in app: fixed via Edit tsconfig.json: "moduleResolution": "[node → bundler]", → engram fix --log 7
+$ engram lessons
+engram lessons · all projects · 286 failed tool calls in 19 sessions · 2026-09-20 → 2026-11-29
+28 recurring patterns; top 3:
+
+ 1. 66× Edit/Write · File has not been read yet. Read it first before writing to it.
+    6 sessions · last today · recovered 6 of 6 sampled · usual: Read same file → retry (6/6)
+    → Read the file in this context before Edit/Write — also after compaction or after creating it via Bash.
+ 2. 26× shell · /usr/bin/bash: -c: line 48: unexpected EOF while looking for matching `''
+    6 sessions · last today · recovered 1 of 6 sampled · usual: no recovery in view (5/6)
+    → Unbalanced quote in a shell command — usually an apostrophe inside a single-quoted script …
+ 3. 10× Edit/Write · File has been modified since read, either by the user or by a linter. …
+    4 sessions · last today · recovered 6 of 6 sampled · usual: Read same file → retry (6/6)
+    → Re-Read before editing: a formatter, linter, or the user changed it.
 ```
 
-## Why these features
+### `engram search`, `engram sessions`, `engram stats`
 
-They come from data, not guesses. Profiling ~70k transcript records on this machine showed:
+- `engram search vercel deploy [--kind commands,errors,edits,prompts,replies] [--here]` searches
+  everything. All terms must match, falling back to any term, and FTS5 syntax is honored.
+  `engram search "#11"` answers from the recorded pull requests first.
+- `engram sessions [--here]` lists sessions. `engram sessions <id-prefix>` replays one turn by
+  turn: each prompt, the tool calls it triggered, the files edited, and the reply.
+- `engram stats` shows tools and their error rates, active projects, busiest days, recorded cost,
+  and engram's own token savings.
 
-- **The single most repeated mistake** was `Edit`/`Write` on a file not yet read in the current
-  context (60 occurrences) — after compaction, or after creating the file with a Bash heredoc.
-  `engram lessons` surfaces patterns like this with the observed recovery and a remedy.
-- **Errors recur across sessions** (Windows console encoding, PowerShell 5.1 `&&`, ripgrep glob
-  syntax, missing modules). `engram fix` finds the earlier occurrence and shows what changed
-  between the failure and the next success — usually the fix itself, down to the edit diff.
-- **Large outputs are truncated to a 2 KB preview** by the harness, which for a failing build is
-  often the wrong 2 KB. `engram run` keeps every error with its context, collapses repetitive noise
-  into templates (`⋯ 412× "Downloading <*>"`), fits a token budget, and saves the full log so any
-  elided range can be fetched by line number.
-- **Half of all file reads are partial** (513 of 1,038 used offset/limit), on top of 2,166
-  `sed -n` / `grep -n` calls spent finding line ranges. `engram outline` hands over the structure
-  with exact ranges up front, so the next Read takes only what is needed.
-- **Most sessions start in the home directory**, so the transcript folder says nothing about the
-  project. engram attributes each tool call to a project from the paths it touched (`cd` targets,
-  file paths, git roots).
+### `engram run [flags] [--] <command>`: run with a token budget
 
-## Install
-
-Requires [Bun](https://bun.sh) ≥ 1.2 to build; the result is a standalone executable.
-
-```sh
-bun install            # dev dependencies only (typescript, @types/bun)
-bun run install-local  # compile → copy engram(.exe) into a user bin dir on PATH → install the Claude Code skill
-engram brief           # first run builds the index (a few seconds); later runs refresh incrementally
+```
+$ engram run -- npm run build
+[engram #1] exit 1 ✗ · 86ms · 3,010 lines → 9 shown (~37.1k → ~154 tokens) · engram log 1 --lines A:B | --grep PAT
+> app@1.0.0 build
+> vite build
+transforming (1) src/components/Widget1.tsx
+⋯ [lines 4–2398 · 2,395× "transforming (<*>) <*>"]
+warning: "useMemo" is imported from external module "react" but never used in src/hooks/useThing.ts
+⋯ [lines 2400–3002 · 603 lines: 599× "rendering chunks (<*>)...", 4× "transforming (<*>) <*>"]
+rendering chunks (600)...
+error during build:
+TypeError: Cannot read properties of undefined (reading 'map')
+    at buildRoutes (C:/code/app/src/router/routes.ts:42:17)
+    … 3 library frames
+✗ Build failed in 4.21s
 ```
 
-`install-local` picks the first of `$HOME/.local/bin`, `$HOME/bin`, `~/.bun/bin` that is on PATH
-(override with `ENGRAM_BIN`) and copies `skills/engram/SKILL.md` into
-`<claude config dir>/skills/engram/`, so Claude Code knows when to reach for it.
+- The command's exit code passes through (124 on `--timeout`, 127 if it could not start).
+- Output that fits the budget is printed as-is, except that large repetitive runs are still
+  collapsed.
+- If a command runs longer than 15 s, one early line gives its log id, so a caller that times
+  out can still recover the output.
+- Flags: `--budget N` (default 2000 tokens), `--full`, `--timeout SEC`, `--cwd DIR`,
+  `--shell auto|bash|sh|cmd|powershell|pwsh|none`.
+- A single argument runs as a shell string. Several arguments are quoted for the chosen shell,
+  round-trip tested through real cmd.exe, PowerShell 5.1, and Git Bash.
+
+### `engram log [id|last]`: everything that was left out
+
+`--grep PAT` and `--lines A:B` print numbered lines. `--errors` prints only error blocks.
+`--head N` and `--tail N` do what you expect. `--list` lists recent runs with their token
+savings. Logs keep the 300 most recent runs (up to 300 MB).
+
+### `engram outline <file|dir>`: read only what you need
+
+```
+$ engram outline src/recall/fix.ts
+src/recall/fix.ts · 125 lines · ~1.5k tokens to read in full · ts
+    5–9    imports (5)
+   11–18   export interface FixQuery
+   20–26   export interface FixMatch
+   28–33   export interface FixResult
+   35–35   const CANDIDATE_LIMIT
+   36–37   export const MIN_FIX_SIMILARITY
+   38–39   const MIN_CONTAINMENT
+   40–44   MAX_LINES_COMPARED, W_SIMILARITY, W_RANK, W_PROJECT, … (5)
+   46–49   export function ftsOrQuery(terms)
+   51–56   interface Candidate
+   58–60   function squash(text)
+   62–74   export function matchSimilarity(query, failureText, failure)
+   76–98   function candidates(db, q, query, terms)
+  100–109  function dedupe(list)
+  111–125  export function findFixes(db, q)
+```
+
+- **Ranges** are 1-based and inclusive, and they include the doc comment or decorators above a
+  declaration.
+- **What it recognizes:**
+
+  | Language | Structure shown |
+  |---|---|
+  | TS/JS/TSX/JSX | imports, functions and arrow consts with parameter names, classes → methods, interfaces/types/enums, `describe`/`test` trees |
+  | Python | classes, defs, methods |
+  | Markdown | heading sections |
+  | CSS/SCSS | rules and `@media` |
+  | JSON/YAML | keys (one nested level) |
+  | HTML | ids and landmarks, with inline `<script>`/`<style>` outlined in place at their real line numbers |
+  | Rust/Go/Java/C#/… | types and functions |
+
+- **Budget.** Long outlines drop deep levels first, then end with an explicit
+  `… +N more (lines A–B)`. `--depth N` and `--max N` adjust this.
+- **Directories.** `engram outline <dir>` prints one line per file: lines and top-level names,
+  with `*` marking exported names. It respects `.gitignore` and shows 100 files by default.
+
+---
 
 ## How it works
 
 **Indexing** (`src/transcripts`, `src/store`). Every `*.jsonl` under `<claude dir>/projects`
 (main sessions, subagents, workflow agents) is parsed incrementally by byte offset into SQLite
-(`~/.engram/index.db`, WAL, FTS5). Noise records (API request blobs, attachments, latches — most of
-the bytes) are skipped by a prefix probe before `JSON.parse`. Tool calls are joined to their
-results by `tool_use_id`, even across incremental runs. The index is a derived cache (safe to
-delete; `engram index --rebuild`), but it keeps sessions whose transcripts Claude Code has since
-deleted, so memory outlives `cleanupPeriodDays`.
+(`~/.engram/index.db`, WAL, FTS5). Noise records (API request copies and attachments, which are
+most of the bytes) are skipped by a prefix probe before `JSON.parse`. Tool calls are joined to
+their results by `tool_use_id`, even across incremental runs. Concurrent engram processes
+serialize per file (`BEGIN IMMEDIATE`, with the file's row re-read under the lock). The full
+630 MB built in 2–4 s; a refresh with nothing new takes ~7 ms. The index is a derived cache
+(safe to delete; `engram index --rebuild`). It also keeps sessions whose transcripts Claude Code
+has since deleted (`cleanupPeriodDays`), so memory outlives the cleanup.
 
-**Project attribution** (`src/core/paths.ts`). Paths from every dialect (`C:\x`, `/c/x`, `\\?\C:\x`)
-are normalized; a call belongs to the enclosing git root, else the nearest build/agent marker,
-else its directory. Scratchpads and temp dirs are never projects.
+**Project attribution** (`src/core/paths.ts`). Most sessions start in the home directory, so
+each tool call is attributed to a project from the paths it actually touched (`cd` targets, file
+paths), normalized across `C:\x`, `/c/x`, `\\?\C:\x`, `\\?\UNC\…` and `~`:
 
-**Error digestion** (`src/recall/signature.ts`). Each failure gets a *headline* (the most
-informative line: compiler codes and final exception lines beat generic "error" mentions) and a
-*signature* (paths, quoted strings, numbers, hashes masked) for clustering, plus distinctive terms
-for FTS ranking.
+- the enclosing git root, else the nearest build/agent marker, else the directory;
+- linked git worktrees fold into their main repository;
+- vanished `repo-feature` trees fold into the sibling repository;
+- `node_modules` and build-output folders are never projects.
 
-**Recovery linking** (`src/recall/recovery.ts`). After a failure, engram walks forward in the same
-transcript stream to the first success of the *same* action (same normalized command, or same file
-for edit tools) and keeps the mutating actions in between — edits, installs, a Read of the failed
-file. That sequence is what `fix` shows and what `lessons` aggregates into "usual recovery".
+**Error digestion** (`src/recall/signature.ts`). Each failure gets a *headline*, its most
+informative line. Compiler codes, failing-test markers and final traceback lines beat banners
+and downstream symptoms, and earlier causes beat later effects. It also gets a *signature*:
+the headline with paths, quoted strings, numbers and hashes masked, for clustering. Matching
+uses the best of headline similarity, any-line similarity, and verbatim containment, with a
+relevance floor.
 
-**Distillation** (`src/distill`). normalize (ANSI, carriage-return progress bars, backspaces) →
-classify (error / warning / summary / info / noise) → error blocks (tracebacks, stacks, rustc/tsc
-diagnostics, pytest sections; library frames folded) → Drain-style templates for repetitive lines
-→ priority selection under a token budget, rendered in original order with explicit gap markers.
+**Recovery linking** (`src/recall/recovery.ts`). After a failure, engram walks forward to the
+first success of the *same* action: the same normalized command, the same script with different
+flags, the same file for edit tools, or a Write of the file a failed heredoc targeted. It keeps
+the edits, installs, and Reads of the failed file in between. Checks (tests, lint, typecheck) and
+probes (`--help`, read-only commands) are never counted as fixes.
 
-**Déjà vu.** When `engram run` fails and the index already holds a strong, resolved match for the
-error, it appends one line: `[engram] seen before 2026-11-12 in app: fixed via Edit tsconfig.json:
-…[node → bundler]… → engram fix --log 12`. It never builds or refreshes the index to do this.
+**Distillation** (`src/distill`) is a pipeline:
+
+1. **Normalize:** strip ANSI; resolve carriage-return progress bars, with overwritten errors kept
+   on their own line.
+2. **Classify:** error / warning / summary / info / noise. Passing tests that merely mention
+   "error" are info.
+3. **Error blocks:** tracebacks, stacks, rustc/tsc diagnostics, pytest sections; library frames
+   folded.
+4. **Templates:** Drain-style templates for repetitive lines.
+5. **Select:** priority selection under the token budget, in original order, with gap markers.
+   Lines are clipped to a quarter of the budget.
+
+**Outline** (`src/outline`). There is no parser and no dependency. A masking lexer blanks
+string, comment, regex, and template-literal contents (keeping `${…}` code, JSX `</`/`/>`, and
+Rust lifetimes intact) while preserving every line and column. Structure is then read from the
+masked text: brace depth, and block ends that account for parentheses and ASI. Indentation is
+used for Python, and per-language rules for the rest.
+
+**Déjà vu.** When a run fails, engram looks the error up in the *existing* index, without
+refreshing or building it. It prints one line only for a resolved past match with at least 45%
+similarity.
+
+More detail, including the transcript format, lives in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+---
 
 ## How it was verified
 
-Beyond 443 unit, integration and real-process tests (97% line coverage), two independent
-reviewers attacked the first version: one adversarially (shell quoting under cmd.exe, PowerShell
-and Git Bash; concurrent indexers; budget-busting inputs), one by using it on this machine's real
-history and checking every "resolved" claim against the transcripts. All 22 evidenced findings
-were fixed with regression tests or documented as platform limits:
-
-- Windows exit codes ≥ 256 arrive modulo 256 (Bun).
-- Git Bash (MSYS) halves a trailing backslash pair in arguments to native programs; use
-  `--shell cmd` or `none` for those.
-- Git worktrees that were deleted leave no metadata; engram folds them back into their repository
-  only when they follow the `repo-feature` naming and the repository still has linked worktrees.
+- **Tests:** 480 tests in 38 files: unit, integration, and end to end through real processes and
+  real shells (cmd.exe, PowerShell 5.1, Git Bash quoting round-trips). Line coverage is ~97%,
+  with strict TypeScript.
+- **Two independent reviews:** one adversarial (shell injection and quoting, concurrent indexers,
+  budget-busting inputs, path traversal), one by using engram on real history and checking every
+  "resolved" claim against the transcripts. All 22 evidenced findings were fixed with regression
+  tests or documented as platform limits.
+- **Real-data sweeps:**
+  - 955 real files outlined: 15.7k nodes, 0 crashes, every range inside its file and parent;
+  - all 791 JS/TS/TSX files of three real repositories mask to balanced braces;
+  - 630 MB / 146 transcripts indexed.
+- **Dogfooding:** within its first hour, `brief` exposed a stale line in the author's own memory
+  index (a project noted as "not deployed" had been live for weeks). Building engram also
+  reproduced its top two lessons several times.
 
 ## Privacy
 
-Everything stays on this machine. engram reads transcripts that Claude Code already wrote, writes
-only under `~/.engram` (override `ENGRAM_HOME`), and makes no network calls.
+engram only reads files Claude Code already wrote on your machine. It writes only under
+`ENGRAM_HOME`, and it makes no network calls. The index contains whatever your transcripts
+contain, so treat `~/.engram` with the same care as `~/.claude`.
+
+## Limitations
+
+- **Platform.** Built and tested on Windows 11 (Git Bash, PowerShell, cmd). The POSIX code paths
+  exist but are less exercised.
+- **Exit codes.** On Windows, codes of 256 and above arrive modulo 256 (a Bun limitation).
+- **Git Bash quoting.** MSYS halves a trailing backslash pair in arguments passed to native
+  programs; use `--shell cmd` or `none` for those.
+- **Deleted worktrees.** They leave no metadata, so they fold into their repository only under
+  the `repo-feature` naming convention.
+- **Heuristic outlines.** There is no full parser, by design. An unbalanced file degrades to wider
+  ranges, never past the end of the file.
+- **Scope of memory.** The memory half reads *Claude Code* transcripts. `run`, `log`, `distill`
+  and `outline` work for any agent or person.
+
+## FAQ
+
+**Doesn't reading the brief just add more context?**
+Yes, about 1k tokens when you call it, and about 281 per session when you don't. It replaces
+reading roughly 78k tokens of docs and history to get oriented, and it carries what no file
+has: the last ask, what failed, and what worked. `run` and `outline` *remove* tokens outright.
+Use it when entering a repo, not mid-task.
+
+**Why not inject the brief automatically with a session-start hook?**
+Because most sessions don't need it, and an injected brief would cost every session ~1k tokens.
+engram is pull-only.
+
+**Why doesn't `outline` print the code of a function?**
+Claude Code's Edit tool requires a real Read of the file first. Printing code through engram
+would lead straight to "File has not been read yet", the most common recorded mistake. Outline,
+then Read the range.
+
+**Is the index safe to delete?**
+Yes. It is rebuilt from the transcripts in seconds, but sessions whose transcripts Claude Code
+has already cleaned up will be gone.
 
 ## Development
 
 ```sh
-bun test                 # unit + integration + end-to-end (real processes, temp dirs)
+bun test                 # 480 tests: unit, integration, real processes and shells
 bun test --coverage      # threshold: 80% lines/functions (bunfig.toml)
 bunx tsc --noEmit        # strict TypeScript
+bun run install-local    # rebuild the executable and reinstall it with the skill
 ```
 
-Layout, contracts, and the transcript format notes live in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Layout, contracts, and the observed transcript format are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).

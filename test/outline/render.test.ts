@@ -58,11 +58,19 @@ describe("rendering under a budget", () => {
     expect(label(node("heading", "## X", 1, 2))).toBe("## X");
     expect(label(node("def", "g(x)", 1, 2))).toBe("def g(x)");
   });
+  test("a lone root (a doc's single # title) does not use up a depth level", () => {
+    const doc = node("heading", "# Title", 1, 50, [node("heading", "## A", 3, 20), node("heading", "## B", 21, 50)]);
+    const text = renderOutline({ path: "d.md", language: "markdown", lines: 50, tokens: 500, nodes: [doc] }, { maxDepth: 1, maxRows: 10 });
+    expect(text.split("\n").slice(1).map((l) => l.trim().replace(/\s+/g, " "))).toEqual(["1–50 # Title", "3–20 ## A", "21–50 ## B"]);
+  });
   test("renderOutline shows a header, aligned ranges, and honest empty states", () => {
-    const text = renderOutline({ path: "a.ts", language: "ts", lines: 120, nodes: [node("function", "f()", 5, 12, [], true)] }, { maxDepth: 3, maxRows: 10 });
-    expect(text).toBe("a.ts · 120 lines · ts\n    5–12   export function f()");
-    expect(renderOutline({ path: "x.txt", language: null, lines: 3, nodes: [] }, { maxDepth: 3, maxRows: 10 })).toContain("no outliner");
-    expect(renderOutline({ path: "e.ts", language: "ts", lines: 0, nodes: [] }, { maxDepth: 3, maxRows: 10 })).toContain("no structure found");
+    const text = renderOutline(
+      { path: "a.ts", language: "ts", lines: 120, tokens: 1450, nodes: [node("function", "f()", 5, 12, [], true)] },
+      { maxDepth: 3, maxRows: 10 },
+    );
+    expect(text).toBe("a.ts · 120 lines · ~1.4k tokens to read in full · ts\n    5–12   export function f()");
+    expect(renderOutline({ path: "x.txt", language: null, lines: 3, tokens: 9, nodes: [] }, { maxDepth: 3, maxRows: 10 })).toContain("no outliner");
+    expect(renderOutline({ path: "e.ts", language: "ts", lines: 0, tokens: 0, nodes: [] }, { maxDepth: 3, maxRows: 10 })).toContain("no structure found");
   });
 });
 
@@ -72,7 +80,7 @@ describe("directory outlines", () => {
     expect(result.entries.map((e) => e.path)).toEqual(["README.md", "src/a.ts", "src/deep/b.py"]);
     expect(result.entries[1]?.names).toEqual(["alpha*", "beta"]);
     const text = renderDir("proj", result);
-    expect(text.split("\n")[0]).toBe("proj · 3 files · 10 lines  (* = exported)");
+    expect(text.split("\n")[0]).toMatch(/^proj · 3 files · 10 lines · ~\d+ tokens to read all {2}\(\* = exported\)$/);
     expect(text).toContain("src/a.ts");
   });
   test("caps the file count and says how many were left out", () => {
@@ -91,7 +99,7 @@ describe("engram outline", () => {
   test("outlines files and directories given relative to the cwd", async () => {
     const r = await run(["src/a.ts", "src"]);
     expect(r.code).toBe(0);
-    expect(r.out).toContain("src/a.ts · 4 lines · ts");
+    expect(r.out).toMatch(/src\/a\.ts · 4 lines · ~\d+ tokens to read in full · ts/);
     expect(r.out).toContain("export function alpha()");
     expect(r.out).toContain("src · 2 files");
   });

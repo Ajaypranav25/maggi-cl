@@ -16,6 +16,8 @@ export interface RunDeps {
   now(): Date;
   /** Override shell discovery (tests). */
   readonly host?: ShellHost;
+  /** Called once the run has a log id, before the command starts. */
+  readonly onStart?: (id: number) => void;
 }
 
 export interface RunOutcome {
@@ -51,6 +53,7 @@ export async function executeRun(opts: RunOptions, deps: RunDeps): Promise<RunOu
     shell: inv.shell,
     startedAt: deps.now().toISOString(),
   });
+  deps.onStart?.(handle.id);
   const lines: string[] = [];
   const started = performance.now();
   const result = await execStreaming({

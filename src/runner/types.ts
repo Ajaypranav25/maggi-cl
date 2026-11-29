@@ -28,6 +28,9 @@ export interface RunRecord {
   /** Child exit code; 124 on timeout; 127 when the command could not be started. */
   readonly exitCode: number;
   readonly lines: number;
+  /** Size of the full normalized output (what a plain run would have put in context). */
   readonly bytes: number;
   readonly timedOut: boolean;
+  /** Size of what engram actually printed (header + digest); absent for runs logged before 0.3. */
+  readonly shownBytes?: number;
 }

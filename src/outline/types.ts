@@ -22,6 +22,8 @@ export interface FileOutline {
   readonly path: string;
   readonly language: Language | null;
   readonly lines: number;
+  /** Estimated tokens to Read the whole file (so the reader can decide whether to). */
+  readonly tokens: number;
   readonly nodes: readonly OutlineNode[];
 }
 

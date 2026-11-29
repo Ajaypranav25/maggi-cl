@@ -34,9 +34,13 @@ and keeps `engram run` logs in `~/.engram/logs`. Nothing leaves the machine.
   instead. Failures from the live session are excluded (`--include-current` to include them).
 - **lessons**: clusters of failed tool calls by normalized error, with how often you recovered,
   the usual recovery pattern, and a curated hint where the remedy is known.
-- **run**: header `[engram #12] exit 1 ✗ · 3.2s · 1,204 lines → 38 shown`. Gap markers
-  `⋯ [lines 40–211 · …]` name exactly what was elided; fetch with `engram log 12 --lines 40:211`.
-  Small outputs pass through unchanged.
+- **run**: header `[engram #12] exit 1 ✗ · 3.2s · 1,204 lines → 38 shown (~11.8k → ~640 tokens)`.
+  Gap markers `⋯ [lines 40–211 · …]` name exactly what was elided; fetch with
+  `engram log 12 --lines 40:211`. Small outputs pass through unchanged (a tiny command gains a
+  ~12-token header, so skip engram for `git status`-sized output). Runs longer than 15 s print an
+  early `still running … engram log 12` line, so a timed-out call can still be recovered.
+- **cost awareness**: every outline header says what a full read would cost; `engram stats` ends
+  with cumulative run savings. Typical outputs: brief ~0.4–1k tokens, fix ~0.2–0.8k, lessons ~1k.
 
 - **outline**: `start–end  label` rows; ranges are 1-based, inclusive, and include the doc comment
   above a declaration. Covers TS/JS/TSX (functions, classes → methods, types, describe/test),

@@ -59,6 +59,23 @@ function summarizeTurn(prompt: NoteRow, calls: readonly CallRow[], notes: readon
   };
 }
 
+export interface TurnWindow {
+  readonly head: readonly Turn[];
+  readonly hidden: readonly Turn[];
+  readonly tail: readonly Turn[];
+}
+
+/**
+ * Keep a long replay affordable: the first turns (how it started) and the
+ * most recent ones (where it ended); the middle is summarized by the caller.
+ */
+export function pickTurns(turns: readonly Turn[], max: number, head: number = 2): TurnWindow {
+  if (turns.length <= max) return { head: turns, hidden: [], tail: [] };
+  const h = Math.min(head, Math.max(0, max - 1));
+  const t = Math.max(1, max - h);
+  return { head: turns.slice(0, h), hidden: turns.slice(h, turns.length - t), tail: turns.slice(turns.length - t) };
+}
+
 /** Split the main stream into turns at each human prompt (or slash command). */
 export function replaySession(db: Database, session: SessionRow): Replay {
   const notes = mainNotes(db, session.id);

@@ -20,13 +20,17 @@ const rec: RunRecord = {
 describe("format", () => {
   test("run header shows the follow-up hint only when lines were elided", () => {
     expect(runHeader(rec, 38)).toBe("[engram #12] exit 1 ✗ · 3.2s · 1,204 lines → 38 shown · engram log 12 --lines A:B | --grep PAT");
+    expect(runHeader(rec, 38, 2240)).toBe(
+      "[engram #12] exit 1 ✗ · 3.2s · 1,204 lines → 38 shown (~2.6k → ~640 tokens) · engram log 12 --lines A:B | --grep PAT",
+    );
     expect(runHeader({ ...rec, exitCode: 0 }, null)).toBe("[engram #12] exit 0 ✓ · 3.2s · 1,204 lines");
     expect(runHeader({ ...rec, exitCode: 124, timedOut: true }, 1204)).toContain("exit 124 ✗ (timed out)");
   });
 
   test("list rows and log headers carry id, exit, duration, time, command, and cwd", () => {
     const row = listRow(rec, 2);
-    expect(row).toMatch(/^#12 {2}exit 1 +3\.2s {2}2026-11-\d\d \d\d:\d\d {2}bun test {2}· C:\/gitrepos\/x$/);
+    expect(row).toMatch(/^#12 {2}exit 1 +3\.2s {2} {16} {2}2026-11-\d\d \d\d:\d\d {2}bun test {2}· C:\/gitrepos\/x$/);
+    expect(listRow({ ...rec, shownBytes: 700 }, 2)).toContain("~2.6k→200 tok");
     expect(logHeader(rec)).toMatch(/^\[engram #12\] bun test · exit 1 ✗ · 3\.2s · 1,204 lines · 2026-/);
     expect(localStamp("garbage")).toBe("----------------");
   });
